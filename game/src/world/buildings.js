@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { WORLD } from '../config.js';
 import { box, boxGeometry, createBatch, material, sign, glow } from './geometry.js';
-import { districtAt, roadCenter } from './layout.js';
+import { CARGO_YARDS, crossesDiagonal, districtAt, roadCenter } from './layout.js';
 
 export function buildBuildings(scene, random) {
   const walls = [], trims = [], windows = [], roofs = [], colliders = [], parcels = [];
@@ -10,19 +10,41 @@ export function buildBuildings(scene, random) {
     const x = roadCenter(ix) + 25, z = roadCenter(iz) + 25;
     const district = districtAt(x, z);
     const park = (ix === 5 && iz === 5) || (ix === 2 && iz === 7);
-    parcels.push({ x, z, district: district.type, park });
+    const yard = CARGO_YARDS.some(parcel => parcel.x === x && parcel.z === z);
+    const diagonal = crossesDiagonal(x, z, 34, 34);
+    const blockWidth = district.type === 'old' ? 14 : district.type === 'dock' ? 32 : 34;
+    const blockDepth = district.type === 'old' ? 32 : district.type === 'dock' ? 28 : 34;
+    const landmark = (x === 31 && z === 31) || (x === -219 && z === 81);
+    parcels.push({ x, z, district: district.type, park, yard, diagonal, blockWidth, blockDepth });
+    if (yard || landmark) continue;
     if (park) {
       walls.push({x,y:.16,z,w:33,h:.2,d:33,color:0x7a9576});
       trims.push({x,y:.29,z,w:3,h:.1,d:32,color:0xc7b99d});
       trims.push({x,y:.29,z,w:32,h:.1,d:3,color:0xc7b99d});
       continue;
     }
-    const count = district.type === 'downtown' ? 2 : district.type === 'dock' ? 2 : 3;
+    const count = district.type === 'dock' ? 1 : district.type === 'old' ? 4
+      : district.type === 'downtown' ? 2 : 3;
     for (let lot = 0; lot < count; lot++) {
-      const bx = x + (lot === 0 ? -9 : 9), bz = z + (lot === 2 ? 10 : -7);
-      const w = lot === 2 ? 30 : random.range(12,16), d = lot === 2 ? 13 : random.range(17,21);
-      const h = district.type === 'downtown' ? random.range(22,72) : district.type === 'beach' ? random.range(6,18) : district.type === 'old' ? random.range(5,13) : random.range(6,10);
+      let bx = x + (lot === 0 ? -9 : 9), bz = z + (lot === 2 ? 10 : -7);
+      let w = lot === 2 ? 30 : random.range(12, 16);
+      let d = lot === 2 ? 13 : random.range(17, 21);
+      if (district.type === 'old') {
+        bx = x + (lot % 2 ? 10 : -10);
+        bz = z + (lot < 2 ? -10 : 10);
+        w = random.range(11, 14);
+        d = random.range(11, 14);
+      } else if (district.type === 'dock') {
+        bx = x;
+        bz = z;
+        w = 32;
+        d = 28;
+      }
+      const h = district.type === 'downtown' ? random.range(22, 72)
+        : district.type === 'beach' ? random.range(6, 18)
+        : district.type === 'old' ? random.range(5, 13) : random.range(6, 10);
       const color = random.pick(palettes[district.type]);
+      if (crossesDiagonal(bx, bz, w, d, 2)) continue;
       walls.push({ x:bx,y:h/2+.25,z:bz,w,h,d,color });
       roofs.push({ x:bx,y:h+.45,z:bz,w:w+.5,h:.35,d:d+.5,color:0xe0ceae });
       trims.push({ x:bx,y:.65,z:bz,w:w+.35,h:.6,d:d+.35,color:0x9b8d81 });

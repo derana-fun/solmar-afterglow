@@ -6,7 +6,11 @@ export function createCamera(canvas) {
   const focus=new THREE.Vector3(-45,1,-294),desired=new THREE.Vector3(),ray=new THREE.Ray();
   const box=new THREE.Box3(),hit=new THREE.Vector3();
   let yaw=Math.PI/2,pitch=.25,dragging=false,dragAge=10;
-  canvas.addEventListener('pointerdown',event=>{dragging=true;canvas.setPointerCapture(event.pointerId);});
+  canvas.addEventListener('contextmenu',event=>event.preventDefault());
+  canvas.addEventListener('pointerdown',event=>{
+    if(event.button!==2)return;
+    dragging=true;canvas.setPointerCapture(event.pointerId);
+  });
   canvas.addEventListener('pointerup',()=>dragging=false);
   canvas.addEventListener('lostpointercapture',()=>dragging=false);
   canvas.addEventListener('pointermove',event=>{

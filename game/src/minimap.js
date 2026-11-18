@@ -1,5 +1,6 @@
 import { WORLD,DISTRICTS } from './config.js';
 import { COAST, roadCenter } from './world/layout.js';
+import { STORY } from './story.js';
 
 const INK='#f4e6cf',MUTED='#b0b2b2',GOLD='#ffd386',WATER='#294a59',LAND='#465657';
 function drawBase(ctx,city,project,scale,full) {
@@ -25,6 +26,19 @@ function drawBase(ctx,city,project,scale,full) {
   ctx.stroke();
   const p=project(-305,-294),q=project(305,-294);
   ctx.strokeStyle='#f0cea1';ctx.lineWidth=8*scale;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();
+  const geography=city.geography;
+  if(geography){
+    const avenue=geography.diagonal;
+    const start=project(...avenue.from),end=project(...avenue.to);
+    ctx.strokeStyle='#dfc39b';ctx.lineWidth=avenue.width*scale;
+    ctx.beginPath();ctx.moveTo(start.x,start.y);ctx.lineTo(end.x,end.y);ctx.stroke();
+    const park=geography.park,corner=project(park.x-park.width/2,park.z-park.depth/2);
+    ctx.fillStyle='#6b987c';ctx.fillRect(corner.x,corner.y,park.width*scale,park.depth*scale);
+    for(const pier of geography.piers){
+      const point=project(pier.x-pier.width/2,pier.z-pier.depth/2);
+      ctx.fillStyle='#bdab8a';ctx.fillRect(point.x,point.y,pier.width*scale,pier.depth*scale);
+    }
+  }
   if(full){
     ctx.fillStyle='#d6bd8e';ctx.font='12px Arial';ctx.textAlign='center';
     const sea=project(0,-364);ctx.fillText('T H E   A M B E R   S E A',sea.x,sea.y);
@@ -36,16 +50,34 @@ function drawPlayer(ctx,p,heading,size) {
 export function createMinimap(city) {
   const canvas=document.getElementById('minimap'),ctx=canvas.getContext('2d');
   const map=document.getElementById('city-map'),mapCtx=map.getContext('2d');
+  let game;
+  function mark(ctx,project,point,color,size=6){
+    const p=project(...point);ctx.fillStyle=color;ctx.strokeStyle='#202638';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(p.x,p.y-size);ctx.lineTo(p.x+size,p.y);
+    ctx.lineTo(p.x,p.y+size);ctx.lineTo(p.x-size,p.y);ctx.closePath();ctx.fill();ctx.stroke();
+  }
+  function drawMarkers(ctx,project,full=false){
+    mark(ctx,project,[-51,-301],'#72edcf',full?9:8);
+    if(game?.missions.target()){
+      const point=game.missions.target();
+      mark(ctx,project,point,GOLD,full?11:10);
+    }
+    if(game)for(const unit of game.police.units){
+      if(!unit.model.visible)continue;
+      mark(ctx,project,[unit.model.position.x,unit.model.position.z],'#82baff',full?4:5);
+    }
+  }
   function draw(player,cars) {
     const position=player.car?.position||player.position,heading=player.car?.heading??player.heading;
     ctx.clearRect(0,0,320,320);ctx.save();ctx.beginPath();ctx.arc(160,160,158,0,Math.PI*2);ctx.clip();
     const scale=2.25,project=(x,z)=>({x:160+(x-position.x)*scale,y:160+(z-position.z)*scale});
     drawBase(ctx,city,project,scale,false);
     for(const car of cars){const p=project(car.position.x,car.position.z);ctx.fillStyle=car===player.car?GOLD:'#f4c0a2';ctx.fillRect(p.x-2.5,p.y-2.5,5,5);}
+    drawMarkers(ctx,project);
     drawPlayer(ctx,{x:160,y:160},heading,12);ctx.restore();
   }
   function drawFull(player,cars) {
-    const width=1280,height=800,scale=.97,cx=640,cy=410;
+    const width=1280,height=800,scale=.97,cx=550,cy=410;
     mapCtx.clearRect(0,0,width,height);
     mapCtx.fillStyle='#171f32';mapCtx.fillRect(0,0,width,height);
     const project=(x,z)=>({x:cx+x*scale,y:cy+z*scale});
@@ -59,11 +91,26 @@ export function createMinimap(city) {
       mapCtx.strokeStyle='#d9c092';mapCtx.lineWidth=1;mapCtx.strokeRect(p.x-textWidth/2-12,p.y-12,textWidth+24,25);
       mapCtx.fillStyle=INK;mapCtx.fillText(district.id,p.x,p.y+5);
     }
+    for(const job of STORY)mark(mapCtx,project,job.giverAt,'#d8a969',6);
+    drawMarkers(mapCtx,project,true);
     drawPlayer(mapCtx,project((player.car?.position||player.position).x,(player.car?.position||player.position).z),player.car?.heading??player.heading,11);
     mapCtx.textAlign='left';mapCtx.fillStyle=INK;mapCtx.font='bold 14px Arial';mapCtx.fillText('FOUR DISTRICTS. ONE EVENING.',70,300);
     mapCtx.fillStyle=MUTED;mapCtx.font='12px Arial';['01  Sunset Quay / the beach strip','02  Goldline / downtown','03  Mirador / old town','04  Tideline Port / docks'].forEach((text,i)=>mapCtx.fillText(text,70,332+i*27));
     mapCtx.fillStyle=GOLD;mapCtx.fillText('N',1115,92);mapCtx.strokeStyle=GOLD;mapCtx.beginPath();mapCtx.moveTo(1120,100);mapCtx.lineTo(1120,148);mapCtx.stroke();
     mapCtx.fillStyle=MUTED;mapCtx.fillText('0                 100 m',1050,704);mapCtx.fillRect(1050,682,97,2);
   }
-  return {draw,drawFull};
+  function drawStory(progress,cash){
+    const list=document.getElementById('story-list');
+    list.replaceChildren();
+    const heading=document.createElement('h3');heading.textContent='THE DEBT / STORY';list.append(heading);
+    const wallet=document.createElement('p');
+    wallet.textContent=`$${cash.toLocaleString('en-US')} / ${progress.respect} REP`;list.append(wallet);
+    STORY.forEach((job,index)=>{
+      const item=document.createElement('p');
+      item.className=index<progress.index?'done':index===progress.index?'open':'';
+      item.textContent=`${index<progress.index?'✓':index===progress.index?'◆':'○'} ${job.title}`;
+      list.append(item);
+    });
+  }
+  return {draw,drawFull,drawStory,connect(state){game=state;}};
 }

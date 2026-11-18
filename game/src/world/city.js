@@ -5,6 +5,8 @@ import { BOUNDS, ROAD_STEP, roadCenter, districtAt } from './layout.js';
 import { box, boxGeometry, createBatch, material, sign, glow } from './geometry.js';
 import { buildBuildings } from './buildings.js';
 import { buildCoast, buildPalms } from './coast.js';
+import { buildLandmarks } from './landmarks.js';
+import { CARGO_YARDS, crossesDiagonal } from './layout.js';
 
 export function createCity(scene, seed) {
   const random = createRandom(seed);
@@ -59,23 +61,37 @@ export function createCity(scene, seed) {
     markings.push({x,y:.035,z:-294,w:5,h:.01,d:.14,color:0xf4ca87});
   }
   createBatch(scene,boxGeometry,material(0xffffff),streets,false);
-  createBatch(scene,boxGeometry,material(0xffffff),sidewalks);
-  createBatch(scene,boxGeometry,material(0xffffff),markings,false);
-  createBatch(scene,boxGeometry,material(0xffffff),poles);
-  createBatch(scene,boxGeometry,new THREE.MeshBasicMaterial({color:0xffffff}),lights,false);
-  createBatch(scene,boxGeometry,material(0xffffff),signals);
-  const buildings = buildBuildings(scene,random);
-  for (const park of buildings.parcels.filter(p=>p.park)) for (let tree=0;tree<8;tree++) palms.push({x:park.x+random.range(-13,13),z:park.z+random.range(-13,13),h:random.range(6,9)});
-  buildPalms(scene,palms,random);
-  const containers=[];
-  for(let i=0;i<28;i++) containers.push({x:170+(i%7)*7,y:1.5+Math.floor(i/21)*3,z:205+Math.floor(i/7)%3*13,w:6,h:3,d:11,color:random.pick([0xa25756,0x427b79,0xa08c55])});
-  createBatch(scene,boxGeometry,material(0xffffff),containers);
-  for (const c of containers) buildings.colliders.push({minX:c.x-3,maxX:c.x+3,minZ:c.z-5.5,maxZ:c.z+5.5,height:3});
-  for (let x=180;x<270;x+=40) {
-    box(scene,x,10,290,1,20,1,0xd09b66);
-    box(scene,x+10,19.5,290,23,.7,.7,0xd09b66);
-    box(scene,x+20,14,290,.12,11,.12,0x6d7779);
+  const outsideAvenue = entry => !crossesDiagonal(entry.x, entry.z, entry.w, entry.d, 1);
+  createBatch(scene, boxGeometry, material(0xffffff), sidewalks.filter(outsideAvenue));
+  createBatch(scene, boxGeometry, material(0xffffff), markings.filter(outsideAvenue), false);
+  createBatch(scene, boxGeometry, material(0xffffff), poles.filter(outsideAvenue));
+  const lampMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  createBatch(scene, boxGeometry, lampMaterial, lights.filter(outsideAvenue), false);
+  createBatch(scene, boxGeometry, material(0xffffff), signals.filter(outsideAvenue));
+  const buildings = buildBuildings(scene, random);
+  const geography = buildLandmarks(scene, buildings.colliders, palms);
+  for (const park of buildings.parcels.filter(parcel => parcel.park && parcel.x !== geography.park.x)) {
+    for (let tree = 0; tree < 8; tree++) {
+      palms.push({ x: park.x + random.range(-13, 13), z: park.z + random.range(-13, 13),
+        h: random.range(6, 9) });
+    }
+  }
+  const clearPalms = palms.filter(palm => !crossesDiagonal(palm.x, palm.z, 1, 1, 2));
+  buildPalms(scene, clearPalms, random);
+  const containers = [];
+  for (const yard of CARGO_YARDS) {
+    for (let row = 0; row < 2; row++) {
+      for (let column = 0; column < 4; column++) {
+        containers.push({ x: yard.x - 11 + column * 7, y: 1.5, z: yard.z - 9 + row * 18,
+          w: 6, h: 3, d: 11, color: random.pick([0xa25756, 0x427b79, 0xa08c55]) });
+      }
+    }
+  }
+  createBatch(scene, boxGeometry, material(0xffffff), containers);
+  for (const container of containers) {
+    buildings.colliders.push({ minX: container.x - 3, maxX: container.x + 3,
+      minZ: container.z - 5.5, maxZ: container.z + 5.5, height: 3 });
   }
   sign(scene,'SOLMAR',-110,14,-281.5,18,5,Math.PI,{background:'#425d63',color:'#ffe1a6',subtitle:'THE COAST IS CLEAR'});
-  return { ...buildings, water:coast.water, seed, districtAt, time:0 };
+  return { ...buildings, geography, water: coast.water, seed, districtAt, time: 0 };
 }

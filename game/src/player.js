@@ -7,7 +7,7 @@ import { nearestVehicle } from './vehicles.js';
 export function createPlayer(scene) {
   const character=createCharacter(scene,{shirt:0xe6c497,pants:0x2d4853,skin:0xbb805d,player:true});
   character.position.set(-45,.03,-301);
-  return {...character,car:null,cash:2450,speed:0};
+  return {...character,car:null,cash:2450,speed:0,health:100,armor:50};
 }
 export function updatePlayer(player,input,dt,city,cameraYaw) {
   if(player.car){player.position.copy(player.car.position);return;}

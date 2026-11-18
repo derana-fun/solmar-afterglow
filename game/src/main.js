@@ -14,6 +14,16 @@ import { createAudio } from './audio.js';
 import { readSave,writeSave,applySave } from './save.js';
 import { stageShot } from './shots.js';
 import { isBlocked } from './collision.js';
+import { createWanted } from './wanted.js';
+import { createPolice } from './police.js';
+import { createRespawn } from './respawn.js';
+import { createEnemies } from './enemies.js';
+import { createCombat } from './combat.js';
+import { createMissions } from './missions.js';
+import { createDialogue } from './dialogue.js';
+import { createMarkers } from './markers.js';
+import { createSafehouse } from './safehouse.js';
+import { createCrimes } from './crimes.js';
 
 const params=new URLSearchParams(location.search);
 const shot=SHOT_NAMES.includes(params.get('shot'))?params.get('shot'):null;
@@ -35,7 +45,21 @@ const hud=createHUD();
 const minimap=createMinimap(city);
 const audio=createAudio();
 let screen='title',previousScreen='play',accumulator=0,last=performance.now(),saveTimer=0,uiTimer=0;
-const game={scene,renderer,city,traffic,pedestrians,player,cameraRig,hud,minimap,lighting};
+const game={scene,renderer,city,traffic,pedestrians,player,cameraRig,hud,minimap,lighting,audio,
+  screen:()=>screen,saveGame:()=>saveGame()};
+const wanted=createWanted();
+const enemies=createEnemies(scene,player,city);
+const markers=createMarkers(scene);
+const dialogue=createDialogue();
+const missions=createMissions({...game,wanted,enemies,markers,dialogue});
+const police=createPolice(game,wanted);
+const respawn=createRespawn({...game,wanted,enemies,missions});
+const safehouse=createSafehouse({...game,wanted});
+const combat=createCombat(game,enemies);
+const crimes=createCrimes({...game,wanted,police});
+Object.assign(game,{wanted,enemies,markers,dialogue,missions,police,respawn,safehouse,combat,crimes});
+combat.setCrimeHandler(()=>wanted.crime(14));
+hud.connect(game);minimap.connect(game);
 const continueButton=document.getElementById('continue');
 continueButton.disabled=!!shot||saved?.seed!==seed;
 if(!shot&&saved&&saved.seed!==seed)continueButton.title='Open without a seed override to continue your saved evening.';
@@ -43,21 +67,26 @@ if(!shot&&saved&&saved.seed!==seed)continueButton.title='Open without a seed ove
 function setScreen(next) {
   screen=next;hud.show(screen);input.clear();audio.mute(screen!=='play');
   if(next==='play'&&document.activeElement instanceof HTMLButtonElement)document.activeElement.blur();
-  if(next==='map')minimap.drawFull(player,traffic.cars);
+  if(next==='map'){
+    minimap.drawFull(player,traffic.cars,missions.snapshot());
+    minimap.drawStory(missions.snapshot(),player.cash);
+  }
 }
 function saveGame() {
-  const ok=writeSave(player,seed);
+  const ok=writeSave(player,seed,missions.snapshot());
   document.getElementById('save-status').textContent=ok?'Evening saved on this browser.':'Browser storage unavailable. This evening cannot be saved.';
   if(ok)continueButton.disabled=false;
   return ok;
 }
 function begin(restore=false) {
-  if(player.car){player.car.occupied=false;player.car=null;}
-  player.model.visible=true;player.cash=2450;player.position.set(-45,.03,-301);player.heading=0;
-  if(restore){const data=readSave();if(data?.seed===seed)applySave(data,player,traffic.cars,city);}
+  if(player.car){player.car.occupied=false;player.car.owner='parked';player.car=null;}
+  combat.reset();enemies.clear();wanted.clear();dialogue.hide();
+  player.model.visible=true;player.health=100;player.armor=50;player.cash=2450;player.position.set(-45,.03,-301);player.heading=0;
+  if(restore){const data=readSave();if(data?.seed===seed){applySave(data,player,traffic.cars,city);missions.restore(data.mission);}}
+  else{wanted.clear();missions.restore({index:0,respect:0});safehouse.reset();}
   if(!player.car&&isBlocked(player.position.x,player.position.z,.35,city.colliders))player.position.set(-45,.03,-301);
   if(player.car)poseVehicle(player.car);
-  cameraRig.reset(player);cameraRig.update(player,1/60,city,true);audio.start();setScreen('play');hud.toast('Solmar is yours. Press F near a car.');
+  audio.start();audio.setWanted(wanted.stars);cameraRig.reset(player);cameraRig.update(player,1/60,city,true);setScreen('play');hud.toast('Solmar is yours. E meets Mara at the beach house.');
 }
 document.getElementById('new-game').addEventListener('click',()=>begin());
 continueButton.addEventListener('click',()=>begin(true));
@@ -85,11 +114,15 @@ function handleActions() {
     if(screen==='map')setScreen(previousScreen);
     else if(screen==='play'||screen==='paused'){previousScreen=screen;setScreen('map');}
   }
-  if(input.take('KeyF')&&screen==='play')hud.toast(interactVehicle(player,traffic.cars,city));
-  if(input.take('KeyR')&&screen==='play'){
-    const enabled=audio.toggleRadio();
-    document.getElementById('radio-status').textContent=enabled?'LOW TIDE / HIGH LIFE':'OFF AIR';
-    hud.toast(enabled?'97.6 Sunroom FM · On air.':'Radio off. Listen to the city.');
+  if(input.take('KeyF')&&screen==='play'){
+    const previous=player.car;hud.toast(interactVehicle(player,traffic.cars,city));crimes.theft(previous);
+  }
+  if(screen==='play'){
+    if(input.take('KeyR')){
+      const enabled=audio.toggleRadio();
+      document.getElementById('radio-status').textContent=enabled?'LOW TIDE / HIGH LIFE':'OFF AIR';
+      hud.toast(enabled?'97.6 Sunroom FM · On air.':'Radio off. Listen to the city.');
+    }
   }
 }
 function step(dt) {
@@ -97,6 +130,13 @@ function step(dt) {
   if(player.car){updateVehicle(player.car,input,dt,city);collideVehicles(player.car,traffic.cars,dt,city.colliders);}
   updatePlayer(player,input,dt,city,cameraRig.yaw);
   traffic.update(dt,city.time,player);pedestrians.update(dt,traffic.cars,city);
+  combat.update(dt,input);enemies.update(dt);
+  missions.update(dt,input);safehouse.update(dt,input);
+  const response=police.update(dt);
+  wanted.update(dt,response.sight);audio.setWanted(wanted.stars);
+  crimes.update(dt);respawn.update(police.cops,dt);dialogue.update();
+  const target=player.car?.position||player.position;
+  markers.update(dt,target,cameraRig.camera);
 }
 function render() {
   const camera=cameraRig.camera;
@@ -129,5 +169,9 @@ function frame(now) {
 if(shot)screen=stageShot(shot,game);
 else{hud.show('title');cameraRig.setPose([-151,78,-391],[8,4,-195]);}
 // Read-only diagnostics for the browser smoke check.
-window.__solmar={getState:()=>({screen,seed,time:city.time,position:[player.position.x,player.position.z],heading:player.car?.heading??player.heading,vehicle:player.car?.spec.name??null,speed:player.car?.speed??player.speed,drifting:player.car?.drifting??false,cars:traffic.cars.length,pedestrians:pedestrians.people.length,buildings:city.colliders.length,drawCalls:renderer.info.render.calls}),ready:true};
+window.__solmar={getState:()=>({screen,seed,time:city.time,position:[player.position.x,player.position.z],heading:player.car?.heading??player.heading,vehicle:player.car?.spec.name??null,speed:player.car?.speed??player.speed,drifting:player.car?.drifting??false,cars:traffic.cars.length,pedestrians:pedestrians.people.length,buildings:city.colliders.length,drawCalls:renderer.info.render.calls,
+  health:player.health,armor:player.armor,cash:player.cash,wanted:wanted.stars,heat:wanted.heat,
+  police:police.units.filter(unit=>unit.model.visible).map(unit=>[unit.model.position.x,unit.model.position.z]),
+  mission:{...missions.snapshot(),active:missions.active,phase:missions.phase,target:missions.target()},
+  weapons:combat.status(),enemies:enemies.people.map(person=>({position:[person.position.x,person.position.z],health:person.health,alive:person.alive})),result:respawn.result}),ready:true};
 requestAnimationFrame(frame);

@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import { createWeapons } from '../game/src/weapons.js';
+
+const weapons = createWeapons();
+assert.equal(weapons.status().weapons[0].ammo, 12);
+assert.equal(weapons.current.name, 'PISTOL');
+assert.equal(weapons.spend().damage, 42);
+assert.equal(weapons.spend(), null);
+weapons.update(.28);
+assert.equal(weapons.spend().damage, 42);
+assert.equal(weapons.switch(1), true);
+assert.equal(weapons.current.pellets, 5);
+assert.equal(weapons.current.damage, 24);
+assert.equal(weapons.spend().pellets, 5);
+assert.equal(weapons.reload(), true);
+weapons.update(1.3);
+assert.equal(weapons.current.ammo, 6);
+assert.equal(weapons.status().slot, 1);
+weapons.reset();
+assert.equal(weapons.status().slot, 0);
+assert.equal(weapons.current.ammo, 12);
+assert.equal(weapons.switch(3), false);
+console.log('Weapons checks passed.');

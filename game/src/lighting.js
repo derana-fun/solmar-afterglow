@@ -3,7 +3,8 @@ import { glow } from './world/geometry.js';
 
 export function createLighting(scene, renderer) {
   scene.fog = new THREE.FogExp2(0xcaa1a0,.0033);
-  scene.add(new THREE.HemisphereLight(0xc5c3eb,0xb18472,2.1));
+  const ambient = new THREE.HemisphereLight(0xc5c3eb,0xb18472,2.1);
+  scene.add(ambient);
   const sun = new THREE.DirectionalLight(0xffd194,3.5);
   sun.position.set(180,33,-18);
   sun.castShadow=true;
@@ -26,6 +27,11 @@ export function createLighting(scene, renderer) {
   renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   return {
     sun,sky,
+    night(amount) {
+      ambient.intensity = 2.1 - amount * 1.32;
+      sun.intensity = 3.5 - amount * 3.02;
+      scene.fog.color.set(0xcaa1a0).lerp(new THREE.Color(0x453651), amount);
+    },
     update(position){
       sun.position.set(position.x+180,33,position.z-18);sun.target.position.set(position.x,0,position.z);
       sky.position.copy(position);

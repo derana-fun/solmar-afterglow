@@ -2,33 +2,87 @@ import { districtAt } from './world/layout.js';
 import { nearestVehicle } from './vehicles.js';
 
 export function createHUD() {
-  const ids=['hud','menu','pause','map-overlay','cash','district','street','speed','car-name','speed-panel','rev','gear','hint','toast','status'];
-  const elements=Object.fromEntries(ids.map(id=>[id,document.getElementById(id)]));
-  let toastUntil=0;
+  const element = id => document.getElementById(id);
+  let toastUntil = 0;
+  let cardUntil = 0;
+  let game;
   return {
-    show(screen){
-      elements.hud.hidden=screen==='title';elements.menu.classList.toggle('hidden',screen!=='title');
-      elements.pause.hidden=screen!=='paused';elements['map-overlay'].hidden=screen!=='map';
-      elements.status.textContent=screen==='play'?'Exploring Solmar.':screen==='map'?'City map. Press M to close.':screen==='paused'?'Paused.':'Welcome to Solmar.';
+    connect(state) { game = state; },
+    show(screen) {
+      element('hud').hidden = screen === 'title';
+      element('menu').classList.toggle('hidden', screen !== 'title');
+      element('pause').hidden = screen !== 'paused';
+      element('map-overlay').hidden = screen !== 'map';
+      element('status').textContent = screen === 'play' ? 'Exploring Solmar.' : `${screen}.`;
     },
-    toast(text){elements.toast.textContent=text;toastUntil=performance.now()+3200;elements.toast.classList.add('visible');elements.status.textContent=text;},
-    update(player,cars){
-      const car=player.car,position=car?.position||player.position,district=districtAt(position.x,position.z);
-      elements.cash.textContent=`$${player.cash.toLocaleString('en-US')}`;
-      elements.district.textContent=district.id;
-      elements.street.textContent=position.z<-270?'Maré Boulevard':district.type==='downtown'?'Lumen Avenue':district.type==='old'?'Saffron Street':district.type==='dock'?'Breakwater Road':'Sunroom Drive';
-      elements['speed-panel'].hidden=!car;
-      if(car){
-        const speed=Math.round(Math.abs(car.speed)*3.6);
-        elements.speed.textContent=String(speed).padStart(3,'0');elements['car-name'].textContent=car.spec.name;
-        elements.rev.style.width=`${Math.min(100,12+Math.abs(car.speed)*2)}%`;
-        elements.gear.textContent=car.speed<-.5?'R':speed<2?'N':String(Math.min(5,1+Math.floor(speed/30)));
-        elements.hint.innerHTML='W A S D &nbsp; drive <em>SPACE</em> drift <em>F</em> exit <em>M</em> map';
-      }else{
-        const nearest=nearestVehicle(player.position,cars);
-        elements.hint.innerHTML=nearest?`<em>F</em> take ${nearest.spec.name.split(' / ')[0]} &nbsp; <em>SHIFT</em> sprint <em>M</em> map`:'W A S D &nbsp; walk <em>SHIFT</em> sprint <em>F</em> enter car <em>M</em> map';
+    toast(text) {
+      element('toast').textContent = text;
+      toastUntil = performance.now() + 3200;
+      element('toast').classList.add('visible');
+      element('status').textContent = text;
+    },
+    card(title, text = '') {
+      element('result-card').replaceChildren();
+      const heading = document.createElement('h2');
+      heading.textContent = title;
+      const detail = document.createElement('p');
+      detail.textContent = text;
+      element('result-card').append(heading, detail);
+      element('result-card').hidden = false;
+      cardUntil = performance.now() + 4300;
+      element('status').textContent = `${title}. ${text}`;
+    },
+    update(player, cars) {
+      const car = player.car;
+      const position = car?.position || player.position;
+      const district = districtAt(position.x, position.z);
+      element('cash').textContent = `$${player.cash.toLocaleString('en-US')}`;
+      element('district').textContent = district.id;
+      element('street').textContent = position.z < -270 ? 'Maré Boulevard' : {
+        downtown: 'Lumen Avenue', old: 'Saffron Street', dock: 'Breakwater Road', beach: 'Sunroom Drive'
+      }[district.type];
+      element('health-fill').style.transform = `scaleX(${Math.max(0, player.health ?? 100) / 100})`;
+      element('armor-fill').style.transform = `scaleX(${Math.max(0, player.armor ?? 50) / 100})`;
+      element('health-fill').parentElement.setAttribute('aria-label', `Health ${Math.ceil(player.health ?? 100)}`);
+      element('speed-panel').hidden = !car;
+      if (car) {
+        const speed = Math.round(Math.abs(car.speed) * 3.6);
+        element('speed').textContent = String(speed).padStart(3, '0');
+        element('car-name').textContent = car.spec.name;
+        element('rev').style.width = `${Math.min(100, 12 + Math.abs(car.speed) * 2)}%`;
+        element('gear').textContent = car.speed < -.5 ? 'R' : speed < 2 ? 'N' : String(Math.min(5, 1 + speed / 30 | 0));
+        element('hint').innerHTML = 'W A S D drive <em>SPACE</em> drift <em>F</em> exit <em>M</em> map';
+      } else {
+        const nearest = nearestVehicle(player.position, cars);
+        element('hint').textContent = nearest ? `F take ${nearest.spec.name} · E job · G reload · M map` :
+          'W A S D walk · SHIFT sprint · E job · CLICK fire · G reload · M map';
       }
-      if(performance.now()>toastUntil)elements.toast.classList.remove('visible');
+      if (game) {
+        const { wanted, police, missions, combat } = game;
+        element('wanted').textContent = '★'.repeat(wanted.stars) + '☆'.repeat(5 - wanted.stars);
+        element('wanted').classList.toggle('searching', wanted.stars > 0 && !police.sight);
+        element('wanted').setAttribute('aria-label', `Wanted level ${wanted.stars} of 5`);
+        element('respect').textContent = `${missions.respect} REP`;
+        element('response').querySelector('p').textContent = police.response || 'Patrols monitoring Solmar';
+        const objective = missions.objective();
+        element('objective-text').textContent = typeof objective === 'string' ? objective : objective.text;
+        const job = missions.job;
+        document.querySelector('.objective h2').textContent = job?.title || 'A borrowed name';
+        document.querySelector('.objective .eyebrow').textContent = missions.active ? 'STORY / IN PROGRESS' : 'STORY / E TO ACCEPT';
+        if (combat?.status) {
+          const status = combat.status();
+          for (let i = 0; i < 2; i++) {
+            const slot = element(`slot-${i + 1}`);
+            const weapon = status.weapons[i];
+            slot.classList.toggle('active', status.slot === i);
+            slot.textContent = `${i + 1} / ${weapon.name}  ${weapon.ammo} / ${weapon.reserve}`;
+          }
+        }
+        document.body.classList.toggle('chasing', wanted.stars > 0);
+        document.body.classList.toggle('fast', Math.abs(car?.speed || 0) > 28);
+      }
+      if (performance.now() > toastUntil) element('toast').classList.remove('visible');
+      if (performance.now() > cardUntil) element('result-card').hidden = true;
     }
   };
 }
