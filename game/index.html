@@ -3,17 +3,34 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Block Dodger</title>
-<style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #11141b; }
-  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-  /* Read aloud, never shown: the status line screen readers announce. */
-  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-</style>
+<meta name="theme-color" content="#201d35">
+<title>Solmar — Afterglow</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
 <body>
-<canvas id="game" aria-label="Block Dodger: move the paddle left and right to dodge falling blocks and catch coins"></canvas>
-<p id="status" role="status" aria-live="polite"></p>
+<canvas id="game" aria-label="Solmar Afterglow, a coastal open world. Controls appear on the title screen."></canvas>
+<div id="vignette"></div>
+<main id="hud" hidden>
+  <section class="objective panel"><div class="eyebrow">FREE ROAM <span>01 / AFTERGLOW</span></div><h2>A city with no alibis.</h2><p id="objective-text">Explore Solmar. Find your own way.</p><div class="objective-line"></div></section>
+  <section class="wallet"><div class="eyebrow">CASH ON HAND</div><strong id="cash">$2,450</strong><div class="health"><i></i></div></section>
+  <div class="radio"><b aria-hidden="true">◉</b><span>97.6 &nbsp; SUNROOM FM</span><small id="radio-status">LOW TIDE / HIGH LIFE</small></div>
+  <section class="map-corner"><div class="minimap-shell"><canvas id="minimap" width="320" height="320" aria-label="Nearby streets and traffic"></canvas><span class="north">N</span></div><div class="location"><b id="district">SUNSET QUAY</b><span id="street">Maré Boulevard</span></div></section>
+  <section class="speed panel" id="speed-panel"><div class="eyebrow" id="car-name">VESPER / SPRINT</div><div class="speed-value"><strong id="speed">000</strong><span>KM/H</span></div><div class="rev-track"><i id="rev"></i></div><div class="gear"><span id="gear">N</span><small>REAR WHEEL DRIVE</small></div></section>
+  <div id="hint" class="hint panel">W A S D &nbsp; move <em>F</em> enter car <em>M</em> city map</div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div class="edition">SOLMAR <span>18:42 / 27°C</span></div>
+</main>
+<section id="menu" class="menu">
+  <div class="menu-shade"></div>
+  <div class="title-copy"><div class="eyebrow">AN OPEN WORLD UNDER THE LAST LIGHT</div><h1>SOLMAR<span>AFTERGLOW</span></h1><div class="title-rule"></div><p>One island. A borrowed name.<br>And a debt that doesn't disappear at sunset.</p><div class="menu-buttons"><button id="new-game">Begin your evening <span>↗</span></button><button id="continue" class="secondary" disabled>Continue saved evening</button></div><div class="title-footer">THE COAST IS CLEAR. FOR NOW.</div></div>
+  <aside class="controls panel"><div class="eyebrow">YOUR KEYS TO THE CITY</div><dl><dt>W A S D / ↑ ↓ ← →</dt><dd>Walk / drive</dd><dt>SHIFT</dt><dd>Sprint</dd><dt>F</dt><dd>Enter / exit vehicle</dd><dt>SPACE</dt><dd>Handbrake</dd><dt>MOUSE DRAG</dt><dd>Look around</dd><dt>M</dt><dd>City map</dd><dt>R</dt><dd>Radio on / off</dd><dt>ESC</dt><dd>Pause / save</dd></dl><p>Explore freely. Your evening saves automatically.</p></aside>
+  <div class="menu-number">01 <span>GOLDEN HOUR</span></div>
+</section>
+<section id="pause" class="pause" hidden><div class="pause-card panel"><div class="eyebrow">TAKE A BREATHER</div><h2>The city can wait.</h2><button id="resume">Back to the streets</button><button id="save-game" class="secondary">Save evening</button><button id="back-title" class="secondary">Return to title</button><p id="save-status">One local save slot · Stored on this browser</p></div></section>
+<section id="map-overlay" class="map-overlay" hidden><div class="map-heading"><div class="eyebrow">KNOW YOUR WAY OUT</div><h2>SOLMAR <span>ISLAND DIRECTORY</span></h2></div><canvas id="city-map" width="1280" height="800" aria-label="Full map of Solmar's four districts"></canvas><div class="map-legend panel"><span><i class="legend-player"></i> YOU</span><span><i class="legend-road"></i> MAIN ROADS</span><span><i class="legend-car"></i> VEHICLES</span><b>M / ESC &nbsp; CLOSE MAP</b></div></section>
+<p id="status" class="sr-only" role="status" aria-live="polite">Welcome to Solmar. Begin your evening to play.</p>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

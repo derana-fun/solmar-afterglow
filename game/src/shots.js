@@ -1,79 +1,32 @@
-// The screenshot scenes behind ?shot=start|play|end. Each one plays the real rules forward from a
-// fresh world for a fixed number of steps, steered by a simple autopilot (look ahead each way the
-// paddle could move, keep clear of blocks, chase the lowest coin when that is safe), so the frame
-// is what a short game really looks like and the same seed always gives the same frame.
-import { FIELD, PLAYER, STEP } from './config.js';
-import { EVENT_OVER, KIND_BLOCK } from './world.js';
-import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
+import { poseVehicle } from './vehicles.js';
+import { animateCharacter } from './character.js';
 
-const START_SECONDS = 5;
-const PLAY_SECONDS = 26;
-const END_LIMIT_SECONDS = 600;
-/**
- * How far ahead, in seconds, the autopilot checks each way it could move: the play scene's pilot
- * looks well ahead and keeps all its lives; the end scene's looks only a moment ahead, so it is
- * caught out once the blocks speed up, as a hurried player is.
- */
-const HORIZON_PLAY = 0.7;
-const HORIZON_END = 0.25;
-const SAMPLE = 1 / 30;
-const DIRECTIONS = [0, -1, 1];
-/** Extra room, each side, it keeps between the paddle and a block. */
-const MARGIN = 10;
-
-/** Seconds until moving in `direction` (-1, 0, 1) runs the paddle into a block; Infinity when it never does. */
-function timeToHit(state, direction, horizon) {
-  const player = state.player;
-  for (let t = SAMPLE; t <= horizon; t += SAMPLE) {
-    const x = Math.min(FIELD.width - player.width, Math.max(0, player.x + direction * PLAYER.speed * t));
-    for (let index = 0; index < state.items.length; index += 1) {
-      const item = state.items[index];
-      if (!item.active || item.kind !== KIND_BLOCK) continue;
-      const y = item.y + item.speed * t;
-      if (y + item.height > player.y && y < player.y + player.height && item.x < x + player.width + MARGIN && item.x + item.width > x - MARGIN) return t;
-    }
+export function stageShot(name,game) {
+  const {player,traffic,pedestrians,cameraRig,hud,minimap,lighting,city}=game;
+  const car=traffic.cars.find(car=>car.owner==='parked'&&car.type===0);
+  car.position.set(-48,0,-294);car.heading=Math.PI/2;car.speed=24;car.steer=.08;car.occupied=true;car.owner='player';poseVehicle(car);
+  player.car=car;player.model.visible=false;player.position.copy(car.position);city.time=132.5;city.water.material.uniforms.time.value=132.5;
+  // Place actual traffic and walkers around the beach segment without running wall-clock simulation.
+  const beachCars=[[-24,-291.5,Math.PI/2],[-7,-296.4,-Math.PI/2],[-78,-296.4,-Math.PI/2],[18,-291.5,Math.PI/2],[54,-296.4,-Math.PI/2]];
+  beachCars.forEach(([x,z,heading],index)=>{const vehicle=traffic.cars[index];vehicle.position.set(x,0,z);vehicle.heading=heading;vehicle.speed=8;poseVehicle(vehicle);});
+  pedestrians.people.slice(0,18).forEach((person,index)=>{person.position.set(-96+index*9,.03,index%2?-302:-283);person.heading=index%2?Math.PI/2:-Math.PI/2;animateCharacter(person,1,index*.2);});
+  let screen='play';
+  if(name==='foot') {
+    car.occupied=false;player.car=null;player.model.visible=true;player.position.set(-9,.03,-39);player.heading=1.2;animateCharacter(player,2,.5);
+    cameraRig.setPose([-13.7,2.8,-42.4],[0,2.9,-34]);
+    const walkers=[[-2,-38],[2,-38],[9,-39],[14,-54],[18,-54],[21,-37],[27,-37],[13,-33],[10,-31]];
+    walkers.forEach(([x,z],index)=>{const person=pedestrians.people[index];person.phase=0;person.position.set(x,.03,z);person.heading=index%2?Math.PI/2:-Math.PI/2;animateCharacter(person,1,index*.3);});
+    for(const person of pedestrians.people.slice(walkers.length,18))person.position.z=-302;
+    traffic.cars[1].position.set(-12,0,-46);traffic.cars[1].heading=Math.PI/2;poseVehicle(traffic.cars[1]);
+  } else if(name==='title') {
+    screen='title';cameraRig.setPose([-151,78,-391],[8,4,-195]);
+  } else if(name==='map') {
+    screen='map';cameraRig.setPose([-62,4.4,-299],[-30,1.6,-294]);
+  } else {
+    cameraRig.setPose([-59.5,4.6,-297.5],[-31,1.5,-293]);
   }
-  return Infinity;
-}
-
-/** Of the safe ways to move, the one toward the lowest coin (or the centre); else the one that is hit last. */
-function autopilot(state, horizon) {
-  const player = state.player;
-  let coin = null;
-  for (let index = 0; index < state.items.length; index += 1) {
-    const item = state.items[index];
-    if (item.active && item.kind !== KIND_BLOCK && (coin === null || item.y > coin.y)) coin = item;
-  }
-  const target = coin === null ? FIELD.width / 2 : coin.x + coin.width / 2;
-  const centre = player.x + player.width / 2;
-  const wanted = target > centre + 8 ? 1 : target < centre - 8 ? -1 : 0;
-  let best = wanted;
-  let bestTime = timeToHit(state, wanted, horizon);
-  for (let index = 0; index < DIRECTIONS.length && bestTime !== Infinity; index += 1) {
-    const time = timeToHit(state, DIRECTIONS[index], horizon);
-    if (time > bestTime) {
-      bestTime = time;
-      best = DIRECTIONS[index];
-    }
-  }
-  return best;
-}
-
-/**
- * Set `world` to the named scene (start, play or end; any other name is start) and return the
- * screen to draw over it and the best score to show.
- */
-export function stageShot(name, world) {
-  world.reset();
-  if (name !== 'play' && name !== 'end') {
-    for (let index = 0; index < START_SECONDS / STEP; index += 1) world.step(STEP, 0, true);
-    return { screen: SCREEN_TITLE, best: 0 };
-  }
-  const limit = name === 'end' ? END_LIMIT_SECONDS : PLAY_SECONDS;
-  const horizon = name === 'end' ? HORIZON_END : HORIZON_PLAY;
-  for (let index = 0; index < limit / STEP; index += 1) {
-    if (world.step(STEP, autopilot(world.state, horizon), false) & EVENT_OVER) break;
-  }
-  const over = world.state.lives === 0;
-  return { screen: over ? SCREEN_OVER : SCREEN_PLAY, best: world.state.score };
+  lighting.update(player.car?.position||player.position);
+  hud.show(screen);hud.update(player,traffic.cars);minimap.draw(player,traffic.cars);
+  if(screen==='map')minimap.drawFull(player,traffic.cars);
+  return screen;
 }

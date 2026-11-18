@@ -1,134 +1,133 @@
-// Boot and the one loop: input is read every frame, the world advances in fixed 1/60 s steps
-// (several in a slow frame, none in a fast one), and the renderer paints what is there. The game
-// moves between four screens: title, play, paused and game over.
-//
-// ?seed=N fixes the falling pattern. ?shot=start|play|end (with &seed=N) stages that scene
-// instead of running the loop, paints it twice and sets window.__shotReady for a screenshot.
-import { BEST_KEY, LIVES, STEP } from './config.js';
-import { createRandom } from './random.js';
-import { createWorld, EVENT_HIT, EVENT_OVER } from './world.js';
-import { ACTION_CONFIRM, ACTION_PAUSE, createInput } from './input.js';
-import { createRenderer, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
+import * as THREE from 'three';
+import { WORLD,SHOT_NAMES } from './config.js';
+import { createCity } from './world/city.js';
+import { createLighting } from './lighting.js';
+import { createPlayer,updatePlayer,interactVehicle } from './player.js';
+import { createTraffic } from './traffic.js';
+import { createPedestrians } from './pedestrians.js';
+import { updateVehicle,collideVehicles,poseVehicle } from './vehicles.js';
+import { createCamera } from './camera.js';
+import { createInput } from './input.js';
+import { createHUD } from './hud.js';
+import { createMinimap } from './minimap.js';
+import { createAudio } from './audio.js';
+import { readSave,writeSave,applySave } from './save.js';
 import { stageShot } from './shots.js';
+import { isBlocked } from './collision.js';
 
-/** The longest frame the loop catches up on; a longer stall (a hidden tab) is dropped, not replayed. */
-const MAX_FRAME = 0.25;
+const params=new URLSearchParams(location.search);
+const shot=SHOT_NAMES.includes(params.get('shot'))?params.get('shot'):null;
+const saved=readSave();
+const requestedSeed=Number(params.get('seed'));
+const seed=params.has('seed')&&Number.isFinite(requestedSeed)?requestedSeed>>>0:saved?.seed??WORLD.seed;
+const canvas=document.getElementById('game');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);
+const scene=new THREE.Scene();
+const lighting=createLighting(scene,renderer);
+const city=createCity(scene,seed);
+const traffic=createTraffic(scene,seed);
+const pedestrians=createPedestrians(scene,seed);
+const player=createPlayer(scene);
+const cameraRig=createCamera(canvas);
+const input=createInput();
+const hud=createHUD();
+const minimap=createMinimap(city);
+const audio=createAudio();
+let screen='title',previousScreen='play',accumulator=0,last=performance.now(),saveTimer=0,uiTimer=0;
+const game={scene,renderer,city,traffic,pedestrians,player,cameraRig,hud,minimap,lighting};
+const continueButton=document.getElementById('continue');
+continueButton.disabled=!!shot||saved?.seed!==seed;
+if(!shot&&saved&&saved.seed!==seed)continueButton.title='Open without a seed override to continue your saved evening.';
 
-const params = new URLSearchParams(window.location.search);
-const shot = params.get('shot');
-const seedParam = Number.parseInt(params.get('seed') ?? '', 10);
-const seed = Number.isInteger(seedParam) ? seedParam : Math.floor(Math.random() * 4294967296);
+function setScreen(next) {
+  screen=next;hud.show(screen);input.clear();audio.mute(screen!=='play');
+  if(next==='play'&&document.activeElement instanceof HTMLButtonElement)document.activeElement.blur();
+  if(next==='map')minimap.drawFull(player,traffic.cars);
+}
+function saveGame() {
+  const ok=writeSave(player,seed);
+  document.getElementById('save-status').textContent=ok?'Evening saved on this browser.':'Browser storage unavailable. This evening cannot be saved.';
+  if(ok)continueButton.disabled=false;
+  return ok;
+}
+function begin(restore=false) {
+  if(player.car){player.car.occupied=false;player.car=null;}
+  player.model.visible=true;player.cash=2450;player.position.set(-45,.03,-301);player.heading=0;
+  if(restore){const data=readSave();if(data?.seed===seed)applySave(data,player,traffic.cars,city);}
+  if(!player.car&&isBlocked(player.position.x,player.position.z,.35,city.colliders))player.position.set(-45,.03,-301);
+  if(player.car)poseVehicle(player.car);
+  cameraRig.reset(player);cameraRig.update(player,1/60,city,true);audio.start();setScreen('play');hud.toast('Solmar is yours. Press F near a car.');
+}
+document.getElementById('new-game').addEventListener('click',()=>begin());
+continueButton.addEventListener('click',()=>begin(true));
+document.getElementById('resume').addEventListener('click',()=>setScreen('play'));
+document.getElementById('save-game').addEventListener('click',()=>{saveGame();});
+document.getElementById('back-title').addEventListener('click',()=>{saveGame();setScreen('title');});
+addEventListener('resize',()=>{
+  renderer.setSize(innerWidth,innerHeight);
+  cameraRig.camera.aspect=innerWidth/innerHeight;
+  cameraRig.camera.updateProjectionMatrix();
+  if(shot&&window.__shotReady)render();
+});
+addEventListener('blur',()=>{if(!shot&&screen==='play'){saveGame();setScreen('paused');}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&!shot&&screen==='play'){saveGame();setScreen('paused');}});
+addEventListener('pagehide',()=>{if(!shot&&screen!=='title')saveGame();});
 
-const canvas = document.getElementById('game');
-const status = document.getElementById('status');
-const world = createWorld(createRandom(seed));
-const renderer = createRenderer(canvas);
-
-function readBest() {
-  try {
-    return Number.parseInt(window.localStorage.getItem(BEST_KEY) ?? '0', 10) || 0;
-  } catch {
-    return 0;
+function handleActions() {
+  if(input.take('Escape')||input.take('KeyP')){
+    if(screen==='map')setScreen(previousScreen);
+    else if(screen==='play'){saveGame();setScreen('paused');}
+    else if(screen==='paused')setScreen('play');
+  }
+  if(input.take('Enter')){if(screen==='title')begin();else if(screen==='paused')setScreen('play');}
+  if(input.take('KeyM')){
+    if(screen==='map')setScreen(previousScreen);
+    else if(screen==='play'||screen==='paused'){previousScreen=screen;setScreen('map');}
+  }
+  if(input.take('KeyF')&&screen==='play')hud.toast(interactVehicle(player,traffic.cars,city));
+  if(input.take('KeyR')&&screen==='play'){
+    const enabled=audio.toggleRadio();
+    document.getElementById('radio-status').textContent=enabled?'LOW TIDE / HIGH LIFE':'OFF AIR';
+    hud.toast(enabled?'97.6 Sunroom FM · On air.':'Radio off. Listen to the city.');
   }
 }
-
-function saveBest(value) {
-  try {
-    window.localStorage.setItem(BEST_KEY, String(value));
-  } catch {
-    // Storage can be off (private windows): the best score then lasts this visit only.
-  }
+function step(dt) {
+  city.time+=dt;city.water.material.uniforms.time.value=city.time;
+  if(player.car){updateVehicle(player.car,input,dt,city);collideVehicles(player.car,traffic.cars,dt,city.colliders);}
+  updatePlayer(player,input,dt,city,cameraRig.yaw);
+  traffic.update(dt,city.time,player);pedestrians.update(dt,traffic.cars,city);
 }
-
-function runShot(name) {
-  const scene = stageShot(name, world);
-  let painted = 0;
-  function paint() {
-    renderer.draw(world.state, scene.screen, scene.best);
-    painted += 1;
-    if (painted < 2) requestAnimationFrame(paint);
-    else window.__shotReady = true;
-  }
-  requestAnimationFrame(paint);
+function render() {
+  const camera=cameraRig.camera;
+  // Keep distant actors in simulation. Their individual mesh parts cost more than their pixels.
+  for(const car of traffic.cars)car.model.visible=car.position.distanceToSquared(camera.position)<260**2;
+  for(const person of pedestrians.people)person.model.visible=person.position.distanceToSquared(camera.position)<130**2;
+  renderer.render(scene,camera);
 }
-
-function runGame() {
-  const input = createInput(canvas);
-  let screen = SCREEN_TITLE;
-  let best = readBest();
-  let accumulator = 0;
-  let last = performance.now();
-
-  // Screen readers (and anyone watching the page's text) hear the screen changes and each hit.
-  function announce(message) {
-    status.textContent = message;
-  }
-
-  function startGame() {
-    world.reset();
-    accumulator = 0;
-    screen = SCREEN_PLAY;
-    announce(`Playing. ${LIVES} lives.`);
-  }
-
-  function endGame() {
-    screen = SCREEN_OVER;
-    if (world.state.score > best) {
-      best = world.state.score;
-      saveBest(best);
-    }
-    announce(`Game over. Score ${world.state.score}. Best ${best}.`);
-  }
-
-  function handleActions() {
-    const actions = input.takeActions();
-    if (actions & ACTION_CONFIRM && (screen === SCREEN_TITLE || screen === SCREEN_OVER)) startGame();
-    else if (actions & ACTION_PAUSE && screen === SCREEN_PLAY) {
-      screen = SCREEN_PAUSED;
-      announce('Paused.');
-    } else if (actions & (ACTION_PAUSE | ACTION_CONFIRM) && screen === SCREEN_PAUSED) {
-      screen = SCREEN_PLAY;
-      announce('Playing.');
-    }
-  }
-
-  function step() {
-    if (screen === SCREEN_TITLE) {
-      world.step(STEP, 0, true);
-      return;
-    }
-    const events = world.step(STEP, input.direction(), false);
-    if (events & EVENT_OVER) endGame();
-    else if (events & EVENT_HIT) announce(world.state.lives === 1 ? 'Hit. 1 life left.' : `Hit. ${world.state.lives} lives left.`);
-  }
-
-  function frame(now) {
-    requestAnimationFrame(frame);
-    accumulator += Math.min((now - last) / 1000, MAX_FRAME);
-    last = now;
+function frame(now) {
+  const elapsed=Math.min((now-last)/1000,.12);last=now;
+  if(!shot) {
     handleActions();
-    if (screen === SCREEN_TITLE || screen === SCREEN_PLAY) {
-      while (accumulator >= STEP && (screen === SCREEN_TITLE || screen === SCREEN_PLAY)) {
-        step();
-        accumulator -= STEP;
-      }
-    } else {
-      accumulator = 0;
-    }
-    renderer.draw(world.state, screen, best);
+    if(screen==='play'){
+      accumulator+=elapsed;
+      while(accumulator>=1/60){step(1/60);accumulator-=1/60;}
+      cameraRig.update(player,elapsed,city);lighting.update(player.car?.position||player.position);audio.update(player,city.time);
+      saveTimer+=elapsed;if(saveTimer>20){saveGame();saveTimer=0;}
+    }else if(screen==='title'){
+      city.water.material.uniforms.time.value=now*.0003;
+      cameraRig.setPose([-151+Math.sin(now*.000025)*8,78,-391],[8,4,-195]);
+      lighting.update(new THREE.Vector3(-50,0,-250));
+    }else accumulator=0;
+    uiTimer+=elapsed;
+    if(uiTimer>1/15){hud.update(player,traffic.cars);minimap.draw(player,traffic.cars);uiTimer=0;}
   }
-
-  // Leaving the tab pauses a running game rather than letting blocks fall unseen.
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden && screen === SCREEN_PLAY) {
-      screen = SCREEN_PAUSED;
-      announce('Paused.');
-    }
-  });
-
-  announce('Block Dodger. Press Space or click to start.');
+  render();
+  if(shot){window.__shotReady=true;return;}
   requestAnimationFrame(frame);
 }
-
-if (shot) runShot(shot);
-else runGame();
+if(shot)screen=stageShot(shot,game);
+else{hud.show('title');cameraRig.setPose([-151,78,-391],[8,4,-195]);}
+// Read-only diagnostics for the browser smoke check.
+window.__solmar={getState:()=>({screen,seed,time:city.time,position:[player.position.x,player.position.z],heading:player.car?.heading??player.heading,vehicle:player.car?.spec.name??null,speed:player.car?.speed??player.speed,drifting:player.car?.drifting??false,cars:traffic.cars.length,pedestrians:pedestrians.people.length,buildings:city.colliders.length,drawCalls:renderer.info.render.calls}),ready:true};
+requestAnimationFrame(frame);
