@@ -1,3 +1,4 @@
+// Assemble and animate original block-built residents.
 import * as THREE from 'three';
 import { box } from './world/geometry.js';
 
@@ -21,6 +22,7 @@ export function animateCharacter(character,speed,dt) {
   const swing=Math.sin(character.phase)*Math.min(Math.abs(speed)*.16,.72);
   character.limbs[0].rotation.x=swing;character.limbs[2].rotation.x=-swing;
   character.limbs[1].rotation.x=-swing;character.limbs[3].rotation.x=swing;
-  character.model.position.y=.03+Math.abs(Math.sin(character.phase))*Math.min(Math.abs(speed)*.008,.035);
+  character.model.position.y=(character.groundHeight || 0)+.03
+    +Math.abs(Math.sin(character.phase))*Math.min(Math.abs(speed)*.008,.035);
   character.model.rotation.y=character.heading;
 }

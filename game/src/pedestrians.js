@@ -1,3 +1,4 @@
+// Move residents along sidewalks and react to traffic or nearby gunfire.
 import { createCharacter,animateCharacter } from './character.js';
 import { createRandom } from './world/random.js';
 import { roadCenter,BOUNDS } from './world/layout.js';
@@ -14,9 +15,22 @@ export function createPedestrians(scene,seed) {
   }
   return {
     people,
+    alarm(position) {
+      for (const person of people) {
+        if (person.position.distanceToSquared(position) < 36 ** 2) person.cower = 2.2;
+      }
+    },
     update(dt,cars,city) {
       for(const person of people) {
         let vx=person.axis==='x'?person.direction:0,vz=person.axis==='z'?person.direction:0;
+        if (person.cower > 0) {
+          person.cower = Math.max(0, person.cower - dt);
+          person.model.scale.y = .65;
+          person.limbs[0].rotation.x = -2;
+          person.limbs[2].rotation.x = -2;
+          continue;
+        }
+        person.model.scale.y = 1;
         let speed=person.speed;
         person.fear=Math.max(0,person.fear-dt);
         for(const car of cars) {

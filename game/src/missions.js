@@ -1,3 +1,4 @@
+// Run story jobs, objective phases, dialogue and reward progression.
 import { STORY } from './story.js';
 
 const REACH = 9;
@@ -30,6 +31,9 @@ export function createMissions(game) {
   let courier = null;
   let chaseClose = 0;
   let quietTime = 0;
+  function respectAward(value) {
+    game.awardRespect?.(value);
+  }
 
   function current() {
     return STORY[index] || null;
@@ -71,7 +75,7 @@ export function createMissions(game) {
 
   function start() {
     const job = current();
-    if (!job || accepted) return false;
+    if (!job || accepted || game.activities?.active) return false;
     accepted = true;
     phase = 'active';
     timer = job.seconds || (job.mechanic === 'chase' ? CHASE_TIMEOUT : 0);
@@ -139,6 +143,7 @@ export function createMissions(game) {
     game.enemies?.clear();
     game.player.cash += job.reward;
     respect += job.respect;
+    respectAward(respect);
     accepted = false;
     index += 1;
     phase = current() ? 'available' : 'complete';
@@ -151,6 +156,13 @@ export function createMissions(game) {
       ? 'Your name is yours again. The ledger is ash.'
       : 'Good. Keep moving. This island remembers favors.');
     game.saveGame?.();
+  }
+
+  function awardRespect(amount) {
+    if (!Number.isInteger(amount) || amount < 0) return false;
+    respect += amount;
+    respectAward(respect);
+    return true;
   }
 
   function objective() {
@@ -261,6 +273,7 @@ export function createMissions(game) {
     game.enemies?.clear();
     index = Number.isInteger(data?.index) ? Math.max(0, Math.min(STORY.length, data.index)) : 0;
     respect = Number.isFinite(data?.respect) ? Math.max(0, data.respect) : 0;
+    respectAward(respect);
     accepted = false;
     phase = current() ? 'available' : 'complete';
     timer = 0;
@@ -283,6 +296,7 @@ export function createMissions(game) {
     objective,
     target,
     fail,
-    canTalkAt
+    canTalkAt,
+    awardRespect
   };
 }

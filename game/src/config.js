@@ -1,3 +1,4 @@
+// Define shared world dimensions, district identities, vehicles and palette.
 export const WORLD = Object.freeze({ seed: 314159, blocks: 12, block: 38, road: 12, island: 335, walk: 3.6, sprint: 6.1 });
 export const DISTRICTS = Object.freeze([
   Object.freeze({ id: 'SUNSET QUAY', x: -5, z: -190, color: 0xe99572, type: 'beach' }),

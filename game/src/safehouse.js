@@ -1,4 +1,6 @@
+// Provide safehouse care, local saving and the respect-gated car unlock.
 import * as THREE from 'three';
+import { createVehicle, poseVehicle } from './vehicles.js';
 
 const HOME = [-44, -294];
 const USE_RANGE = 6;
@@ -7,6 +9,12 @@ const FEE = 150;
 
 export function createSafehouse(game) {
   let cooldown = 0;
+  const elite = createVehicle(game.scene, 4);
+  elite.position.set(HOME[0] + 7, 0, HOME[1]);
+  elite.heading = Math.PI / 2;
+  elite.owner = 'parked';
+  elite.model.visible = false;
+  poseVehicle(elite);
   const marker = new THREE.Group();
   marker.position.set(HOME[0], .08, HOME[1]);
   const ring = new THREE.Mesh(
@@ -27,8 +35,24 @@ export function createSafehouse(game) {
   label.textContent = 'SAFEHOUSE · E TO SAVE';
   document.body.append(label);
 
+  function restore(unlocks) {
+    game.player.unlocks = [...unlocks];
+    const unlocked = unlocks.includes('VESPER ELITE');
+    const index = game.traffic.cars.indexOf(elite);
+    if (unlocked && index < 0) game.traffic.cars.push(elite);
+    if (!unlocked && index >= 0) game.traffic.cars.splice(index, 1);
+    elite.model.visible = unlocked;
+  }
+
   function reset() {
     cooldown = 0;
+    elite.speed = 0;
+    elite.velocity.set(0, 0);
+    elite.occupied = false;
+    elite.owner = 'parked';
+    elite.position.set(HOME[0] + 7, 0, HOME[1]);
+    elite.heading = Math.PI / 2;
+    poseVehicle(elite);
   }
 
   function update(dt, input, camera = game.cameraRig?.camera) {
@@ -45,6 +69,15 @@ export function createSafehouse(game) {
       label.hidden = true;
     }
     if (!near || Math.hypot(position.x - HOME[0], position.z - HOME[1]) > USE_RANGE) return false;
+    if (game.missions.respect >= 6 && !game.player.unlocks.includes('VESPER ELITE')) {
+      restore([...game.player.unlocks, 'VESPER ELITE']);
+      game.hud?.toast('Respect 6 · Vesper Sprint Elite parked outside.');
+      game.saveGame?.();
+    }
+    if (game.player.unlocks.includes('VESPER ELITE')) {
+      elite.model.visible = true;
+      if (!elite.occupied && elite.owner !== 'player') elite.owner = 'parked';
+    }
     if (!input.take('KeyE')) return false;
     if (cooldown > 0) {
       game.hud?.toast(`Safehouse ready in ${Math.ceil(cooldown)} seconds.`);
@@ -64,5 +97,6 @@ export function createSafehouse(game) {
     return true;
   }
 
-  return { update, reset, position: HOME, marker, label, get cooldown() { return cooldown; } };
+  return { update, reset, restore, position: HOME, marker, label,
+    get cooldown() { return cooldown; } };
 }

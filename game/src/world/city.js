@@ -1,3 +1,4 @@
+// Assemble seeded streets, district parcels, landmarks and coastal scenery.
 import * as THREE from 'three';
 import { WORLD, PALETTE } from '../config.js';
 import { createRandom } from './random.js';
@@ -15,8 +16,6 @@ export function createCity(scene, seed) {
   box(scene,0,-.18,0,618,.3,618,PALETTE.asphalt);
   for (let index = 0; index <= WORLD.blocks; index++) {
     const value = roadCenter(index);
-    streets.push({x:value,y:.004,z:6,w:12,h:.02,d:612,color:PALETTE.road});
-    streets.push({x:6,y:.004,z:value,w:612,h:.02,d:12,color:PALETTE.road});
     for (let along = -BOUNDS; along <= BOUNDS; along += 6) {
       const nearCross = Math.abs((along + BOUNDS + ROAD_STEP / 2) % ROAD_STEP - ROAD_STEP / 2) < 9;
       if (!nearCross) {
@@ -26,6 +25,13 @@ export function createCity(scene, seed) {
     }
     for (let other = 0; other < WORLD.blocks; other++) {
       const middle = roadCenter(other)+25;
+      for (const vertical of [true, false]) {
+        const x = vertical ? value : middle, z = vertical ? middle : value;
+        const district = districtAt(x, z).type;
+        const width = district === 'old' ? 8 : district === 'dock' ? 16 : district === 'downtown' ? 14 : 12;
+        streets.push({ x, y: .004, z, w: vertical ? width : 50, h: .02,
+          d: vertical ? 50 : width, color: district === 'old' ? 0x786c66 : PALETTE.road });
+      }
       sidewalks.push({x:value-7.4,y:.1,z:middle,w:2.6,h:.2,d:38,color:PALETTE.pavement});
       sidewalks.push({x:value+7.4,y:.1,z:middle,w:2.6,h:.2,d:38,color:PALETTE.pavement});
       sidewalks.push({x:middle,y:.1,z:value-7.4,w:38,h:.2,d:2.6,color:PALETTE.pavement});

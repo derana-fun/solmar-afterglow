@@ -1,27 +1,43 @@
+// Manage weapon ammunition, selection, reloads and respect unlocks.
 const LOADOUT = [
   { name: 'PISTOL', capacity: 12, damage: 42, range: 42, delay: .28, reserve: 72 },
   { name: 'SHOTGUN', capacity: 6, damage: 24, range: 18, delay: .72, reserve: 36, pellets: 5 }
 ];
 
-export function createWeapons() {
+export function createWeapons(options = {}) {
   const slots = LOADOUT.map(weapon => ({ ...weapon, ammo: weapon.capacity, reloading: 0, cooldown: 0 }));
   let selected = 0;
+  let respectLevel = typeof options.respect === 'function' ? options.respect() : options.respect || 0;
+  function unlockRespect(value) {
+    respectLevel = typeof value === 'function' ? value() : value ?? respectLevel;
+    if (respectLevel < 8 || slots.some(weapon => weapon.name === 'CARBINE')) return false;
+    slots.push({ name: 'CARBINE', capacity: 20, damage: 36, range: 58, delay: .18,
+      reserve: 100, ammo: 20, reloading: 0, cooldown: 0 });
+    return true;
+  }
+  unlockRespect(options.respect);
 
   return {
     get slots() { return slots; },
     get selected() { return selected; },
     get current() { return slots[selected]; },
+    unlockRespect,
+    selectCarbine() { return this.switch(2); },
     switch(slot) {
       if (!Number.isInteger(slot) || slot < 0 || slot >= slots.length) return false;
       selected = slot;
       return true;
     },
-    reset() {
+    reset(value = respectLevel) {
+      respectLevel = value;
       selected = 0;
+      slots.splice(2);
+      unlockRespect(respectLevel);
       for (const weapon of slots) {
         const original = LOADOUT.find(item => item.name === weapon.name);
         weapon.ammo = weapon.capacity;
-        weapon.reserve = original.reserve;
+        if (original) weapon.reserve = original.reserve;
+        else weapon.reserve = 100;
         weapon.reloading = 0;
         weapon.cooldown = 0;
       }

@@ -1,3 +1,4 @@
+// Synthesize police sirens with wanted-level sweep and distance attenuation.
 export function createSiren() {
   let context = null;
   let master = null;
@@ -45,10 +46,11 @@ export function createSiren() {
     setWanted(level) {
       stars = Math.max(0, Math.min(5, Math.floor(level)));
     },
-    update(time) {
+    update(time, distance = 0) {
       if (!context || !gain) return;
       const active = stars > 0 && context.state === 'running';
-      const volume = active ? .018 + stars * .004 : 0;
+      const attenuation = Number.isFinite(distance) ? 1 / (1 + (distance / 40) ** 2) : 0;
+      const volume = active ? (.018 + stars * .004) * attenuation : 0;
       gain.gain.setTargetAtTime(volume, context.currentTime, .12);
       if (active) {
         const sweep = Math.sin(time * (3.2 + stars * .24));

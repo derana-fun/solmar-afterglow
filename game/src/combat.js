@@ -1,3 +1,4 @@
+// Aim, fire, resolve hits and present weapon state.
 import * as THREE from 'three';
 import { createWeapons } from './weapons.js';
 import { box } from './world/geometry.js';
@@ -164,6 +165,7 @@ export function createCombat(game, enemies) {
         if (enemy && clearShot(origin, target.point)) {
           enemies.hit(enemy, weapon.damage);
           end = target.point;
+          game.effects?.burst(end, 8);
           hit = true;
           pelletHit = true;
         }
@@ -171,6 +173,7 @@ export function createCombat(game, enemies) {
       addTracer(origin, end, pelletHit ? 0xff7d65 : 0xffd18a);
     }
     crimeHandler(1);
+    game.pedestrians?.alarm(player.position);
     game.audio?.shot();
     if (hit) hud.toast('Target hit.');
     return true;
@@ -186,8 +189,8 @@ export function createCombat(game, enemies) {
     setDamageHandler(handler) { damageHandler = handler; },
     setCrimeHandler(handler) { crimeHandler = handler; },
     damage(amount) { damageHandler(amount); },
-    reset() {
-      weapons.reset();
+    reset(respect = 0) {
+      weapons.reset(respect);
       mouseHeld = false;
       muzzleUntil = 0;
       player.health = 100;
@@ -197,6 +200,7 @@ export function createCombat(game, enemies) {
     get aimPoint() { return targetPoint(); },
     update(dt, input) {
       weapons.update(dt);
+      weapons.unlockRespect(game.missions?.respect);
       crosshair.style.display = canControl() && !player.car ? 'block' : 'none';
       if (havePointer) {
         crosshair.style.left = `${(pointer.x + 1) * innerWidth / 2}px`;
@@ -213,6 +217,7 @@ export function createCombat(game, enemies) {
       if (input?.take('KeyG')) weapons.reload();
       if (input?.take('Digit1')) weapons.switch(0);
       if (input?.take('Digit2')) weapons.switch(1);
+      if (input?.take('Digit3')) weapons.switch(2);
       if (input?.take('KeyQ')) weapons.next();
       if (!player.car && mouseHeld) fire();
       for (let index = tracers.length - 1; index >= 0; index--) {

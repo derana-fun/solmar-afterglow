@@ -1,3 +1,4 @@
+// Build procedural sea, shoreline, beach furniture, pier and palms.
 import * as THREE from 'three';
 import { PALETTE } from '../config.js';
 import { box, boxGeometry, createBatch, material } from './geometry.js';

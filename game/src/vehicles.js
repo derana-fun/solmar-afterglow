@@ -1,7 +1,9 @@
+// Build, drive and collide vehicle models in the city.
 import * as THREE from 'three';
 import { CARS } from './config.js';
 import { box, material, glow } from './world/geometry.js';
 import { moveWithCollisions } from './collision.js';
+import { surfaceHeight } from './world/layout.js';
 
 const wheelGeometry=new THREE.CylinderGeometry(.36,.36,.24,12);wheelGeometry.rotateZ(Math.PI/2);
 const hubGeometry=new THREE.CylinderGeometry(.2,.2,.252,8);hubGeometry.rotateZ(Math.PI/2);
@@ -30,9 +32,11 @@ const sprintBody=shell([[-2.18,.83,.43,.83],[-1.59,1,.35,.98],[.79,.97,.36,.94],
 const sprintCabin=shell([[-1.4,.78,.86,.93],[-.66,.7,.93,1.49],[.34,.7,.93,1.46],[1.02,.79,.89,.96]]);
 
 export function createVehicle(scene,type=0,color) {
-  const spec=CARS[type];
+  const spec=type===4
+    ?{name:'VESPER / SPRINT ELITE',color:0x81dbc2,top:1.42,push:16,steer:2.1}
+    :CARS[Math.min(type, CARS.length - 1)];
   const model=new THREE.Group();scene.add(model);
-  const paint=color??spec.color, van=type===3, sports=type===0;
+  const paint=color??spec.color, van=type===3, sports=type===0||type===4;
   box(model,0,.37,0,1.68,.17,4.06,0x222b38);
   const glass={roughness:.17,metalness:.5};
   if(sports) {
@@ -63,6 +67,15 @@ export function createVehicle(scene,type=0,color) {
   box(model,0,.48,-2.22,.55,.12,.04,0xf1d8a9);
   if(sports) {box(model,0,1.04,-1.79,2.02,.1,.35,0x342f3c);box(model,0,.97,-1.79,.17,.3,.15,0x342f3c);}
   if(type===2) {box(model,0,1.66,-.3,.69,.21,.35,0xffd56d,{emissive:0xffcc66,emissiveIntensity:.4});}
+  const beamGeometry = new THREE.PlaneGeometry(2.6, 13);
+  beamGeometry.rotateX(-Math.PI / 2);
+  const beamMaterial = new THREE.MeshBasicMaterial({ color: 0xffe6b1,
+    transparent: true, opacity: .09, depthWrite: false, blending: THREE.AdditiveBlending });
+  for (const side of [-1, 1]) {
+    const beam = new THREE.Mesh(beamGeometry, beamMaterial);
+    beam.position.set(side * .65, .045, 8.4);
+    model.add(beam);
+  }
   const wheels=[],steeringPivots=[];
   for(const side of [-1,1]) for(const axle of [-1.42,1.42]) {
     const pivot=new THREE.Group();pivot.position.set(side*.94,.4,axle);model.add(pivot);
@@ -74,6 +87,7 @@ export function createVehicle(scene,type=0,color) {
   return car;
 }
 export function poseVehicle(car) {
+  car.position.y = surfaceHeight(car.position.x, car.position.z);
   car.model.rotation.y=car.heading;
   car.model.rotation.z=-car.steer*Math.min(Math.abs(car.speed)/30,1)*.035;
   car.steeringPivots.forEach(pivot=>pivot.rotation.y=car.steer*.42);
@@ -102,7 +116,10 @@ export function updateVehicle(car,input,dt,city) {
 }
 export function nearestVehicle(position,cars,maxDistance=5) {
   let nearest=null,distance=maxDistance;
-  for(const car of cars){const d=car.position.distanceTo(position);if(!car.occupied&&d<distance){distance=d;nearest=car;}}
+  for(const car of cars){
+    const d=car.position.distanceTo(position);
+    if(car.model.visible&&!car.occupied&&d<distance){distance=d;nearest=car;}
+  }
   return nearest;
 }
 export function collideVehicles(playerCar,cars,dt,colliders) {

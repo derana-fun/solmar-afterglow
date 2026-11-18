@@ -1,3 +1,4 @@
+// Recover arrests and defeats without losing completed jobs or respect.
 const SAFEHOUSE = Object.freeze({ x: -51, z: -301 });
 
 function restoreVehicle(player) {
@@ -29,6 +30,7 @@ export function createRespawn(game) {
     game.wanted?.clear();
     game.enemies?.clear();
     game.missions?.fail?.(kind.toLowerCase());
+    game.activities?.cancel();
     cooldown = 3;
     result = kind;
     if (game.hud.card) game.hud.card(kind, 'Safehouse · $350 lost · Health restored', 3000);

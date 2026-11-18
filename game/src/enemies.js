@@ -1,3 +1,4 @@
+// Coordinate hostile guards, flanking, telegraphed fire and damage.
 import * as THREE from 'three';
 import { createCharacter, animateCharacter } from './character.js';
 import { box } from './world/geometry.js';
@@ -101,10 +102,17 @@ export function createEnemies(scene, player, city) {
       const distance = enemy.position.distanceTo(player.position);
       const direction = player.position.clone().sub(enemy.position);
       enemy.heading = Math.atan2(direction.x, direction.z);
-      if (!player.car && distance > 8 && distance < 34) {
+      if (!player.car && distance > 8 && distance < 42) {
         direction.normalize();
-        moveWithCollisions(enemy.position, direction.x * dt * .55, direction.z * dt * .55, .4, city.colliders);
-        animateCharacter(enemy, .55, dt);
+        const blocked = !clearSight(enemy.position, player.position);
+        const flank = blocked || enemy.id % 2 === 1;
+        const side = enemy.id % 2 ? 1 : -1;
+        const dx = direction.x * (flank ? .35 : 1) + (flank ? direction.z * side : 0);
+        const dz = direction.z * (flank ? .35 : 1) - (flank ? direction.x * side : 0);
+        moveWithCollisions(enemy.position, dx * dt, dz * dt, .4, city.colliders);
+        animateCharacter(enemy, 1, dt);
+      } else {
+        animateCharacter(enemy, 0, dt);
       }
       if (enemy.windup > 0) {
         enemy.windup = Math.max(0, enemy.windup - dt);

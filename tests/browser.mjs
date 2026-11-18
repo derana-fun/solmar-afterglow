@@ -49,13 +49,76 @@ try{
   await send('Emulation.setDeviceMetricsOverride',{width:1280,height:800,deviceScaleFactor:1,mobile:false});
   await mkdir(resolve(root,'.captures'),{recursive:true});
   const play=process.argv.includes('--play');
-  const scenes=process.argv.includes('--shots')?['drive','foot','title','map']:play?[]:['drive'];
+  const profile=process.argv.includes('--profile');
+  const stage3=process.argv.includes('--stage3');
+  const final=process.argv.includes('--final');
+  const scenes=process.argv.includes('--shots')?['drive','foot','title','map']:play||profile||stage3?[]:['drive'];
   for(const scene of scenes){
     await send('Page.navigate',{url:`http://127.0.0.1:8080/?shot=${scene}&seed=1`});
     await until('window.__shotReady===true');await delay(700);
     const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
     await writeFile(resolve(root,`.captures/${scene}.png`),Buffer.from(screenshot.data,'base64'));
     console.log('SCENE',scene,await evaluate('window.__solmar.getState()'));
+    if(final){
+      await mkdir(resolve(root,'screenshots'),{recursive:true});
+      const index=['drive','foot','title','map'].indexOf(scene)+1;
+      const jpeg=await send('Page.captureScreenshot',{format:'jpeg',quality:88,captureBeyondViewport:false});
+      const bytes=Buffer.from(jpeg.data,'base64');
+      assert(bytes.length<=256*1024,'JPEG satisfies screenshot size cap');
+      await writeFile(resolve(root,`screenshots/${index}-${scene}.jpg`),bytes);
+      if(scene==='drive'){
+        await send('Emulation.setDeviceMetricsOverride',{width:768,height:480,deviceScaleFactor:1,mobile:false});
+        await delay(1200);
+        const cover=await send('Page.captureScreenshot',{format:'jpeg',quality:88,captureBeyondViewport:false});
+        await writeFile(resolve(root,'.captures/cover-768.jpg'),Buffer.from(cover.data,'base64'));
+        await send('Emulation.setDeviceMetricsOverride',{width:1280,height:800,deviceScaleFactor:1,mobile:false});
+      }
+    }
+  }
+  if(stage3){
+    await send('Page.navigate',{url:'http://127.0.0.1:8080/?seed=1'});
+    await until('window.__solmar?.ready');
+    const save={version:3,seed:1,cash:5000,health:100,armor:50,
+      mission:{index:7,respect:8},position:[-44,-294],heading:Math.PI/2,car:0,unlocks:[]};
+    await evaluate(`localStorage.setItem('solmar.afterglow.save.v1',${JSON.stringify(JSON.stringify(save))})`);
+    const origin=await evaluate('performance.timeOrigin');
+    await send('Page.reload');
+    await until(`performance.timeOrigin!==${origin} && window.__solmar?.ready`);
+    await click('continue');await screen('play');
+    await until(`${state}.unlocks.includes('VESPER ELITE')`,180000);
+    assert((await getState()).availableVehicleTypes.includes(4),'Respect unlock inserts Elite into traffic list');
+    await press('KeyK','k',`${state}.activity.active`);
+    await until(`${state}.activity.objective.includes('checkpoint 2/5')`,180000);
+    await press('KeyW','w',`${state}.speed>1`);
+    await press('KeyF','f',`!${state}.vehicle`);
+    await press('Digit3','3',`${state}.weapons.slot===2`);
+    await until('document.querySelectorAll("#weapons .weapon").length===3');
+    await press('Escape','Escape',`${state}.screen==='paused'`);
+    await click('back-title');await screen('title');
+    await until('getComputedStyle(document.getElementById("menu")).visibility==="visible"');
+    await click('new-game');await screen('play');
+    const fresh=await getState();
+    assert.equal(fresh.activity.active,false,'New game cancels side activity');
+    assert.equal(fresh.weapons.weapons.length,2,'New game clears carbine');
+    assert(!fresh.availableVehicleTypes.includes(4),'New game removes locked Elite');
+    await press('KeyJ','j','document.getElementById("toast").textContent.startsWith("Find a vehicle")');
+    assert.equal((await getState()).activity.active,false,'On-foot race start rejected');
+    console.log('STAGE 3 PLAY CHECK',JSON.stringify({fresh,afterRejectedRace:await getState()}));
+  }
+  if(profile){
+    await send('Page.navigate',{url:'http://127.0.0.1:8080/?seed=1'});
+    await until('window.__solmar?.ready');
+    await click('new-game');await screen('play');
+    await until(`${state}.time>1`,180000);
+    const samples=[];
+    for(let index=0;index<8;index++){
+      await delay(1200);
+      const sample=await getState();
+      samples.push({time:sample.time,fps:sample.fps,drawCalls:sample.drawCalls,
+        renderSubmissionMs:sample.frameTimeMs,maximumSubmissionMs:sample.slowestFrameMs,samples:sample.frameSamples});
+    }
+    await writeFile(resolve(root,'.captures/performance.json'),JSON.stringify(samples,null,2)+'\n');
+    console.log('LIVE PERFORMANCE',JSON.stringify(samples));
   }
   if(play){
     await send('Page.navigate',{url:'http://127.0.0.1:8080/?seed=1'});

@@ -1,3 +1,4 @@
+// Share primitive geometry, instancing, procedural signs and glow sprites.
 import * as THREE from 'three';
 
 export const boxGeometry = new THREE.BoxGeometry(1, 1, 1);

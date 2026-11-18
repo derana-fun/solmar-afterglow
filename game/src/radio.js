@@ -1,3 +1,4 @@
+// Schedule an original looping bass, chord and percussion radio track.
 export function createRadio(context,output) {
   let enabled=true,step=0,next=context.currentTime+.12;
   const bass=[55,55,65.41,55,82.41,73.42,65.41,49];

@@ -1,8 +1,15 @@
+// Draw local navigation, district geography and persistent story progress.
 import { WORLD,DISTRICTS } from './config.js';
 import { COAST, roadCenter } from './world/layout.js';
 import { STORY } from './story.js';
 
 const INK='#f4e6cf',MUTED='#b0b2b2',GOLD='#ffd386',WATER='#294a59',LAND='#465657';
+const DISTRICT_COLORS = {
+  beach: '#ce8273',
+  old: '#d4b37b',
+  downtown: '#71a9a6',
+  dock: '#9d8971'
+};
 function drawBase(ctx,city,project,scale,full) {
   ctx.fillStyle=WATER;ctx.fillRect(-4000,-4000,8000,8000);
   ctx.beginPath();
@@ -12,9 +19,22 @@ function drawBase(ctx,city,project,scale,full) {
   ctx.fillStyle=LAND;ctx.fillRect(a.x,a.y,b.x-a.x,b.y-a.y);
   for(const parcel of city.parcels) {
     const p=project(parcel.x-16,parcel.z-16);
-    ctx.fillStyle=parcel.park?'#6e896c':parcel.district==='dock'?'#677775':'#63716c';
+    ctx.fillStyle=parcel.park?'#527d65':DISTRICT_COLORS[parcel.district]||'#63716c';
     ctx.fillRect(p.x,p.y,32*scale,32*scale);
-    if(full&&!parcel.park){ctx.fillStyle='#7d8278';ctx.fillRect(p.x+3*scale,p.y+3*scale,11*scale,23*scale);ctx.fillRect(p.x+18*scale,p.y+3*scale,10*scale,23*scale);}
+    ctx.globalAlpha = parcel.park ? 1 : .52;
+    ctx.fillStyle = parcel.park ? '#72a979' : '#f2dfc5';
+    if (parcel.park) {
+      ctx.fillRect(p.x + 3 * scale, p.y + 3 * scale, 26 * scale, 26 * scale);
+    } else if (parcel.district === 'old') {
+      ctx.fillRect(p.x + 3 * scale, p.y + 3 * scale, 5 * scale, 26 * scale);
+      ctx.fillRect(p.x + 12 * scale, p.y + 3 * scale, 5 * scale, 26 * scale);
+      ctx.fillRect(p.x + 21 * scale, p.y + 3 * scale, 8 * scale, 26 * scale);
+    } else if (parcel.district === 'dock') {
+      ctx.fillRect(p.x + 3 * scale, p.y + 4 * scale, 26 * scale, 7 * scale);
+      ctx.fillRect(p.x + 3 * scale, p.y + 18 * scale, 26 * scale, 10 * scale);
+    }
+    ctx.globalAlpha = 1;
+    if(full&&!parcel.park&&parcel.district!=='old'&&parcel.district!=='dock'){ctx.fillStyle='#7d8278';ctx.fillRect(p.x+3*scale,p.y+3*scale,11*scale,23*scale);ctx.fillRect(p.x+18*scale,p.y+3*scale,10*scale,23*scale);}
   }
   ctx.strokeStyle='#b9b6a0';ctx.lineWidth=(full?6:5)*scale;
   ctx.beginPath();
@@ -28,6 +48,14 @@ function drawBase(ctx,city,project,scale,full) {
   ctx.strokeStyle='#f0cea1';ctx.lineWidth=8*scale;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();
   const geography=city.geography;
   if(geography){
+    for (const route of geography.routes || []) {
+      ctx.strokeStyle = '#e5c499';ctx.lineWidth = route.width * scale;ctx.beginPath();
+      route.points.forEach(([x, z], index) => {
+        const point = project(x, z);
+        if (index) ctx.lineTo(point.x, point.y);else ctx.moveTo(point.x, point.y);
+      });
+      ctx.stroke();
+    }
     const avenue=geography.diagonal;
     const start=project(...avenue.from),end=project(...avenue.to);
     ctx.strokeStyle='#dfc39b';ctx.lineWidth=avenue.width*scale;
@@ -37,6 +65,23 @@ function drawBase(ctx,city,project,scale,full) {
     for(const pier of geography.piers){
       const point=project(pier.x-pier.width/2,pier.z-pier.depth/2);
       ctx.fillStyle='#bdab8a';ctx.fillRect(point.x,point.y,pier.width*scale,pier.depth*scale);
+    }
+    if (full) {
+      for (const landmark of geography.landmarks) {
+        const point = project(landmark.x, landmark.z);
+        const radius = landmark.kind === 'tower' ? 8 : landmark.kind === 'stadium' ? 10 : 6;
+        ctx.fillStyle = landmark.kind === 'park' ? '#73c884' : '#f2deb6';
+        ctx.strokeStyle = '#202638';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        if (landmark.kind === 'stadium') {
+          ctx.ellipse(point.x, point.y, radius + 4, radius, 0, 0, Math.PI * 2);
+        } else {
+          ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
+        }
+        ctx.fill();
+        ctx.stroke();
+      }
     }
   }
   if(full){
@@ -58,8 +103,11 @@ export function createMinimap(city) {
   }
   function drawMarkers(ctx,project,full=false){
     mark(ctx,project,[-51,-301],'#72edcf',full?9:8);
-    if(game?.missions.target()){
-      const point=game.missions.target();
+    const target = game?.activities?.active
+      ? game.activities.target
+      : game?.missions.target();
+    if(target){
+      const point=target;
       mark(ctx,project,point,GOLD,full?11:10);
     }
     if(game)for(const unit of game.police.units){
@@ -74,7 +122,9 @@ export function createMinimap(city) {
     drawBase(ctx,city,project,scale,false);
     for(const car of cars){const p=project(car.position.x,car.position.z);ctx.fillStyle=car===player.car?GOLD:'#f4c0a2';ctx.fillRect(p.x-2.5,p.y-2.5,5,5);}
     drawMarkers(ctx,project);
-    const target=game?.missions.target();
+    const target=game?.activities?.active
+      ?game.activities.target
+      :game?.missions.target();
     if(target){
       const point=project(...target),dx=point.x-160,dy=point.y-160,distance=Math.hypot(dx,dy);
       if(distance>140){
@@ -102,10 +152,29 @@ export function createMinimap(city) {
       mapCtx.fillStyle=INK;mapCtx.fillText(district.id,p.x,p.y+5);
     }
     for(const job of STORY)mark(mapCtx,project,job.giverAt,'#d8a969',6);
+    for (const landmark of city.geography.landmarks) {
+      const point = project(landmark.x, landmark.z);
+      if (landmark.kind === 'tower') { point.x += 8;point.y += 44; }
+      const label = `${landmark.kind === 'park' ? '✿' : landmark.kind === 'stadium' ? '◉' : '◆'} ${landmark.name}`;
+      mapCtx.font = '11px Arial';
+      mapCtx.textAlign = 'center';
+      mapCtx.fillStyle = '#181e2de8';
+      const width = mapCtx.measureText(label).width + 10;
+      mapCtx.fillRect(point.x - width / 2, point.y - 23, width, 16);
+      mapCtx.fillStyle = '#fff0d3';
+      mapCtx.fillText(label, point.x, point.y - 11);
+    }
     drawMarkers(mapCtx,project,true);
     drawPlayer(mapCtx,project((player.car?.position||player.position).x,(player.car?.position||player.position).z),player.car?.heading??player.heading,11);
     mapCtx.textAlign='left';mapCtx.fillStyle=INK;mapCtx.font='bold 14px Arial';mapCtx.fillText('FOUR DISTRICTS. ONE EVENING.',70,300);
-    mapCtx.fillStyle=MUTED;mapCtx.font='12px Arial';['01  Sunset Quay / the beach strip','02  Goldline / downtown','03  Mirador / old town','04  Tideline Port / docks'].forEach((text,i)=>mapCtx.fillText(text,70,332+i*27));
+    mapCtx.font='12px Arial';
+    DISTRICTS.forEach((district,index)=>{
+      const y=332+index*27;
+      mapCtx.fillStyle=DISTRICT_COLORS[district.type];
+      mapCtx.fillRect(70,y-10,9,9);
+      mapCtx.fillStyle=MUTED;
+      mapCtx.fillText(`${String(index+1).padStart(2,'0')}  ${district.id} / ${district.type}`,87,y);
+    });
     mapCtx.fillStyle=GOLD;mapCtx.fillText('N',1080,592);
     mapCtx.strokeStyle=GOLD;mapCtx.lineWidth=2;mapCtx.beginPath();
     mapCtx.moveTo(1077,611);mapCtx.lineTo(1085,602);mapCtx.lineTo(1093,611);

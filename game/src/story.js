@@ -1,3 +1,4 @@
+// Define seven original contacts, story beats, locations and rewards.
 export const STORY = [
   {
     title: 'Borrowed Name',

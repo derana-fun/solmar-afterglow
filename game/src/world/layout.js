@@ -1,3 +1,4 @@
+// Describe district locations, landmark sites and the shared road grid.
 import { DISTRICTS, WORLD } from '../config.js';
 
 export const ROAD_STEP = WORLD.block + WORLD.road;
@@ -30,8 +31,25 @@ export const LANDMARKS = Object.freeze([
   { name: 'Lantern Gardens', x: -19, z: -19, kind: 'park' },
   { name: 'Mirador Clockhouse', x: -219, z: 81, kind: 'clock' },
   { name: 'The Prism', x: 31, z: 31, kind: 'tower' },
-  { name: 'Tideline Harbor', x: 231, z: 315, kind: 'harbor' }
+  { name: 'Tideline Harbor', x: 231, z: 315, kind: 'harbor' },
+  { name: 'Sundial Stadium', x: 181, z: 31, kind: 'stadium' },
+  { name: 'Amberlight Casino', x: 81, z: -119, kind: 'casino' }
 ]);
+
+export const SCENIC_ROUTES = Object.freeze([
+  { name: 'Mirador Rise', width: 9, points: [[-294, -44], [-320, -44], [-320, 256], [-294, 256]] },
+  { name: 'Pelican Causeway', width: 10, points: [[306, -194], [321, -194], [321, 206], [306, 206]] }
+]);
+
+export function surfaceHeight(x, z) {
+  if (x < -309 && x > -330 && z > -44 && z < 256) {
+    return Math.sin((z + 44) / 300 * Math.PI) ** 2 * 7;
+  }
+  if (x > 313 && x < 329 && z > -194 && z < 206) {
+    return Math.min(1, (z + 194) / 35, (206 - z) / 35) * 2;
+  }
+  return 0;
+}
 
 export function roadCenter(index) { return -BOUNDS + index * ROAD_STEP; }
 

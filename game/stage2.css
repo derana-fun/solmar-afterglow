@@ -23,7 +23,18 @@
 .weapon { display: flex; justify-content: space-between; gap: 8px; font-size: 10px; color: #bdb2be; padding: 7px 0; }
 .weapon b { color: #eee2d9; font-size: 12px; }
 .weapon.active { color: var(--gold); border-bottom: 1px solid #ffd38688; }
-.dialogue { position: absolute; top: 8%; bottom: auto; left: 36%; width: 44%; display: flex; padding: 13px; gap: 14px; border-radius: 7px; }
+.dialogue {
+  position: absolute;
+  left: 50%;
+  bottom: 5%;
+  width: min(440px, 43vw);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  padding: 10px;
+  gap: 12px;
+  border-radius: 7px;
+}
 .dialogue[hidden], .result-card[hidden] { display: none; }
 .dialogue canvas { width: 65px; height: 65px; flex-shrink: 0; border: 1px solid #ffd38666; }
 .dialogue b { color: var(--gold); letter-spacing: 2px; font-size: 11px; }

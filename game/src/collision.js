@@ -1,3 +1,4 @@
+// Resolve swept ground movement against buildings and the island boundary.
 import { CORNER, SHORE } from './world/layout.js';
 
 export function circleHitsBox(x,z,radius,box) {

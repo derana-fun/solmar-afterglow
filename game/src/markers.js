@@ -1,3 +1,4 @@
+// Project active world objectives into visible rings and distance labels.
 import * as THREE from 'three';
 
 export function createMarkers(scene) {

@@ -1,3 +1,4 @@
+// Check firearm ammunition, selection, reload and respect unlock paths.
 import assert from 'node:assert/strict';
 import { createWeapons } from '../game/src/weapons.js';
 
@@ -18,6 +19,19 @@ assert.equal(weapons.current.ammo, 6);
 assert.equal(weapons.status().slot, 1);
 weapons.reset();
 assert.equal(weapons.status().slot, 0);
+assert.equal(weapons.status().weapons.length, 2);
+assert.equal(weapons.unlockRespect(7), false);
+assert.equal(weapons.unlockRespect(8), true);
+assert.equal(weapons.status().weapons[2].name, 'CARBINE');
+assert.equal(weapons.switch(2), true);
+assert.equal(weapons.current.damage, 36);
+weapons.reset();
+assert.equal(weapons.status().weapons[2].name, 'CARBINE');
 assert.equal(weapons.current.ammo, 12);
 assert.equal(weapons.switch(3), false);
+assert.equal(weapons.switch(2), true);
+assert.equal(weapons.current.ammo, 20);
+weapons.reset(0);
+assert.equal(weapons.status().weapons.length, 2, 'New game clears respect unlocks');
+assert.equal(weapons.switch(2), false);
 console.log('Weapons checks passed.');

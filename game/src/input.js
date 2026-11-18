@@ -1,6 +1,7 @@
+// Track keyboard state and consume one-shot gameplay actions.
 export function createInput() {
   const down=new Set(),pressed=new Set();
-  const codes=new Set(['KeyW','KeyA','KeyS','KeyD','KeyF','KeyM','KeyR','KeyP','KeyE','KeyQ','KeyG','Digit1','Digit2','Escape','Enter','Space','ShiftLeft','ShiftRight','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']);
+  const codes=new Set(['KeyW','KeyA','KeyS','KeyD','KeyF','KeyM','KeyR','KeyP','KeyE','KeyQ','KeyG','Digit1','Digit2','Digit3','KeyJ','KeyK','KeyL','Escape','Enter','Space','ShiftLeft','ShiftRight','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']);
   addEventListener('keydown',event=>{
     if(!codes.has(event.code))return;
     if(event.target instanceof HTMLButtonElement&&(event.code==='Space'||event.code==='Enter'))return;

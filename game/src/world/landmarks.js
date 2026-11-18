@@ -1,6 +1,7 @@
+// Build Solmar's named parks, skyline landmarks and harbor structures.
 import * as THREE from 'three';
 import { boxGeometry, createBatch, material, sign, glow } from './geometry.js';
-import { DIAGONAL, HARBOR_PIERS, LANDMARKS, PARK } from './layout.js';
+import { DIAGONAL, HARBOR_PIERS, LANDMARKS, PARK, SCENIC_ROUTES, surfaceHeight } from './layout.js';
 
 export function buildLandmarks(scene, colliders, palms) {
   const structures = [], paving = [], rails = [];
@@ -33,6 +34,46 @@ export function buildLandmarks(scene, colliders, palms) {
       paving.push({ x, y: .23, z, w: 4, h: .05, d: 38, color: 0xb8a083 });
       paving.push({ x, y: .23, z, w: 38, h: .05, d: 4, color: 0xb8a083 });
     }
+  }
+
+  // Coastal roads add a raised hillside drive and a low sea causeway.
+  for (const route of SCENIC_ROUTES) {
+    for (let index = 1; index < route.points.length; index++) {
+      const [x0, z0] = route.points[index - 1], [x1, z1] = route.points[index];
+      const distance = Math.hypot(x1 - x0, z1 - z0);
+      const count = Math.ceil(distance / 2);
+      for (let step = 0; step < count; step++) {
+        const t = (step + .5) / count;
+        const x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
+        const y = surfaceHeight(x, z);
+        const vertical = x0 === x1;
+        block(x, y - .22, z, vertical ? route.width : distance / count + .1,
+          .44, vertical ? distance / count + .1 : route.width, 0x555260);
+        if (step % 4 === 0) {
+          paving.push({ x, y: y + .025, z, w: vertical ? .14 : 2.2,
+            h: .02, d: vertical ? 2.2 : .14, color: 0xffd28a });
+        }
+        if (vertical && step % 3 === 0) {
+          for (const side of [-1, 1]) {
+            block(x + side * (route.width / 2 + .2), y + .45, z, .22, .9, 5.9, 0xc9b9a0);
+          }
+        }
+      }
+    }
+  }
+  sign(scene, 'MIRADOR RISE', -311, 2.8, -39, 8, 1.4, Math.PI,
+    { background: '#425f53', color: '#ffdc9e', subtitle: 'COASTAL LOOKOUT' });
+  sign(scene, 'PELICAN CAUSEWAY', 316, 3, -183, 9, 1.5, Math.PI,
+    { background: '#385c68', color: '#ffe4b5' });
+  for (let z = -160; z < 200; z += 40) block(321, -.5, z, 2, 5, 3, 0xb4a994);
+
+  // Moored boats sit beside the working piers, inside the harbor waterline.
+  for (const [x, z, color] of [[196, 343, 0xe8c79c], [246, 344, 0x73b6b0], [296, 343, 0xd38f79]]) {
+    block(x, -.3, z, 4.4, 1.1, 11, color);
+    block(x, .6, z - 1.5, 3.2, 1.2, 4, 0xf0d8b7);
+    block(x, 1, z + .6, 2.8, .65, .2, 0x456c79);
+    block(x, 2.1, z - 2, .14, 3.6, .14, 0xd9cdb5);
+    block(x, .6, z - 8, .12, .12, 5, 0xc7bb9c);
   }
 
   // Lantern Gardens retains a clear path through its center.
@@ -76,6 +117,27 @@ export function buildLandmarks(scene, colliders, palms) {
     { background: '#294d59', color: '#91f0d5', subtitle: 'GOLDLINE / SOLMAR' });
   glow(scene, 0x69ead3, 31, 75, 31, 12, .35);
 
+  // Sundial Stadium uses a clear oval and stepped grandstand ring.
+  for (let index = 0; index < 12; index++) {
+    const angle = index / 12 * Math.PI * 2;
+    const x = 181 + Math.cos(angle) * 22;
+    const z = 31 + Math.sin(angle) * 17;
+    block(x, 2.1, z, 8, 4.2, 5, 0xd2a66f, false, -angle);
+    block(x, 4.4, z, 5.5, .5, 3.7, 0x6e8580, false, -angle);
+  }
+  block(181, .12, 31, 26, .2, 17, 0x77956c);
+  sign(scene, 'SUNDIAL STADIUM', 181, 8, 12, 17, 2.8, Math.PI,
+    { background: '#485d4d', color: '#f5d69c', subtitle: 'GOLDLINE ATHLETICS' });
+
+  // Casino tower takes one downtown block and carries a warm vertical sign.
+  block(81, 17, -119, 18, 34, 16, 0x8a7385, true);
+  for (let floor = 3; floor < 31; floor += 4) {
+    block(81, floor, -110.6, 15, .65, .2, 0xe2b87b);
+  }
+  sign(scene, 'AMBERLIGHT', 81, 14, -110.35, 14, 3.2, Math.PI,
+    { background: '#47314b', color: '#ffd486', subtitle: 'CASINO / GOLDLINE' });
+  glow(scene, 0xffae64, 81, 28, -110, 10, .32);
+
   for (const pier of HARBOR_PIERS) {
     block(pier.x, .2, pier.z, pier.width, .5, pier.depth, 0x8e9290);
     for (const side of [-1, 1]) {
@@ -98,5 +160,5 @@ export function buildLandmarks(scene, colliders, palms) {
   createBatch(scene, boxGeometry, material(0xffffff), paving, false);
   createBatch(scene, boxGeometry, material(0xffffff), structures);
   createBatch(scene, boxGeometry, material(0xffffff), rails);
-  return { diagonal: DIAGONAL, park: PARK, piers: HARBOR_PIERS, landmarks: LANDMARKS };
+  return { diagonal: DIAGONAL, park: PARK, piers: HARBOR_PIERS, landmarks: LANDMARKS, routes: SCENIC_ROUTES };
 }

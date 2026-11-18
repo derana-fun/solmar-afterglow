@@ -1,3 +1,4 @@
+// Provide repeatable seeded choices for city layout and traffic.
 export function createRandom(seed = 1) {
   let value = seed >>> 0 || 0x9e3779b9;
   return {

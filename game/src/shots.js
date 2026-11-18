@@ -1,3 +1,4 @@
+// Stage deterministic in-engine scenes for the four dossier captures.
 import { poseVehicle } from './vehicles.js';
 import { animateCharacter } from './character.js';
 import { glow, sign } from './world/geometry.js';
@@ -31,12 +32,12 @@ function stageChase(game) {
   wanted.crime(14);
   police.update(1 / 60);
   police.units.slice(0, 2).forEach((unit, index) => {
-    unit.model.position.set(-54 - index * 3, 0, -291 - index * 6);
+    unit.model.position.set(-55 + index * 10, 0, -290 + index * 2);
     unit.model.rotation.y = Math.PI / 2;
     unit.flares[index].material.opacity = 1;
     unit.flares[1 - index].material.opacity = .5;
   });
-  police.roadblock.position.set(-14, 0, -294);
+  police.roadblock.position.set(-29, 0, -295);
   police.roadblock.rotation.y = Math.PI / 2;
   const { model, beam, spot } = police.helicopter;
   model.position.set(-51, 10.8, -294);
@@ -50,9 +51,12 @@ function stageChase(game) {
   pedestrians.people.slice(0, 18).forEach((person, index) => {
     placeWalker(person, -50 + index * 9, index % 2 ? -302 : -283, Math.PI / 2);
   });
-  dialogue.show('Mara Venn', 'Keep the ledger moving. Patrols have the boulevard and an air unit over the beach.', 60);
-  lighting.night(.26);
-  cameraRig.setPose([-70, 8.2, -304], [-32, 2.3, -295]);
+  placeWalker(pedestrians.people[0], -52, -301.6, -Math.PI / 2);
+  dialogue.show('Mara Venn', 'Keep moving. The ledger can’t end up in a patrol car.', 60);
+  lighting.night(.20);
+  cameraRig.setPose([-63, 6.2, -300.5], [-31, 2.7, -293]);
+  car.drifting = true;
+  for (let step = 0; step < 9; step++) game.effects.update(1 / 60, car);
 }
 
 function stageGunfight(game) {
@@ -89,11 +93,12 @@ export function stageShot(name, game) {
   let screen = 'play';
   if (name === 'drive') {
     stageChase(game);
-    dialogue.hide();
     hud.dismissToast();
   } else if (name === 'foot') {
     stageGunfight(game);
     game.police.update(1 / 60);
+    game.effects.update(.016);
+    hud.dismissToast();
     dialogue.hide();
   } else if (name === 'title') {
     screen = 'title';

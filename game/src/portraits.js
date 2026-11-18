@@ -1,3 +1,4 @@
+// Paint original contact portraits directly into a canvas.
 const PEOPLE = {
   'Mara Venn': { skin: '#bd8063', hair: '#252438', shirt: '#d87861', accent: '#f6c679' },
   'Ivo Sanz': { skin: '#9e694f', hair: '#332c35', shirt: '#417c77', accent: '#f1c775' },

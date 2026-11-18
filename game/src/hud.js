@@ -1,3 +1,4 @@
+// Refresh the player's compact status, mission and response display.
 import { districtAt } from './world/layout.js';
 import { nearestVehicle } from './vehicles.js';
 
@@ -67,23 +68,32 @@ export function createHUD() {
         element('wanted').classList.toggle('searching', wanted.stars > 0 && !police.sight);
         element('wanted').setAttribute('aria-label', `Wanted level ${wanted.stars} of 5`);
         element('respect').textContent = `${missions.respect} REP`;
+        const hint = car
+          ? 'W A S D drive · SPACE drift · F exit · M map'
+          : 'W A S D walk · SHIFT sprint · E interact · CLICK fire · G reload · M map';
+        element('hint').textContent = missions.respect >= 2
+          ? `${hint} · J race · K delivery · L theft list`
+          : hint;
         element('response').querySelector('p').textContent = police.response || 'Patrols monitoring Solmar';
-        const objective = missions.objective();
-        const target = missions.target();
+        const objective = game.activities?.active ? game.activities.objective : missions.objective();
+        const target = game.activities?.active ? game.activities.target : missions.target();
         const distance = target ? Math.round(Math.hypot(target[0] - position.x, target[1] - position.z)) : null;
         const text = typeof objective === 'string' ? objective : objective.text;
         element('objective-text').textContent = distance === null ? text : `${text} · ${distance} m`;
         const job = missions.job;
-        document.querySelector('.objective h2').textContent = job?.title || 'A borrowed name';
-        document.querySelector('.objective .eyebrow').textContent = missions.active ? 'STORY / IN PROGRESS' : 'STORY / E TO ACCEPT';
+        document.querySelector('.objective h2').textContent = game.activities?.active ? 'City side jobs' : job?.title || 'Solmar is yours';
+        document.querySelector('.objective .eyebrow').textContent = game.activities?.active ? 'SIDE ACTIVITY / IN PROGRESS'
+          : missions.active ? 'STORY / IN PROGRESS' : 'STORY / E TO ACCEPT';
         if (combat?.status) {
           const status = combat.status();
-          for (let i = 0; i < 2; i++) {
-            const slot = element(`slot-${i + 1}`);
-            const weapon = status.weapons[i];
-            slot.classList.toggle('active', status.slot === i);
-            slot.textContent = `${i + 1} / ${weapon.name}  ${weapon.ammo} / ${weapon.reserve}`;
-          }
+          const slots = document.getElementById('weapons');
+          slots.replaceChildren();
+          status.weapons.forEach((weapon, index) => {
+            const slot = document.createElement('span');
+            slot.className = `weapon${status.slot === index ? ' active' : ''}`;
+            slot.textContent = `${index + 1} / ${weapon.name}  ${weapon.ammo} / ${weapon.reserve}`;
+            slots.append(slot);
+          });
         }
         document.body.classList.toggle('chasing', wanted.stars > 0);
         document.body.classList.toggle('fast', Math.abs(car?.speed || 0) > 28);

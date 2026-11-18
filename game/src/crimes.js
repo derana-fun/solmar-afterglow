@@ -1,3 +1,4 @@
+// Turn witnessed theft, reckless driving and collisions into police heat.
 export function createCrimes(game) {
   let cooldown = 0;
   let collisionDamage = 0;

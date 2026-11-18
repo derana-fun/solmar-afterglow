@@ -1,3 +1,4 @@
+// Orbit the pursuit helicopter and its procedural searchlight.
 import * as THREE from 'three';
 import { box } from './world/geometry.js';
 

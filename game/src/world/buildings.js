@@ -1,3 +1,4 @@
+// Populate district parcels with color-coded procedural buildings.
 import * as THREE from 'three';
 import { WORLD } from '../config.js';
 import { box, boxGeometry, createBatch, material, sign, glow } from './geometry.js';
@@ -5,7 +6,13 @@ import { CARGO_YARDS, crossesDiagonal, districtAt, roadCenter } from './layout.j
 
 export function buildBuildings(scene, random) {
   const walls = [], trims = [], windows = [], roofs = [], colliders = [], parcels = [];
-  const palettes = { beach: [0xf0b59a,0xe8cfaa,0x9dbbb0,0xd38a83], old: [0xe0ad84,0xd68e7f,0xd4c59e,0xbc8c7a], downtown: [0x88a4a3,0xc5ada0,0x7f929d,0xd1b69b], dock: [0xb69a88,0x8c9a9c,0xa4afa5] };
+  const palettes = {
+    beach: [0xf0b59a,0xe8cfaa,0x9dbbb0,0xd38a83],
+    old: [0xe0ad84,0xd68e7f,0xd4c59e,0xbc8c7a],
+    downtown: [0x88a4a3,0xc5ada0,0x7f929d,0xd1b69b],
+    dock: [0xb69a88,0x8c9a9c,0xa4afa5]
+  };
+  const accents = { beach: 0xe49b83, old: 0xe6ba79, downtown: 0x78c5bd, dock: 0xc9956d };
   for (let ix = 0; ix < WORLD.blocks; ix++) for (let iz = 0; iz < WORLD.blocks; iz++) {
     const x = roadCenter(ix) + 25, z = roadCenter(iz) + 25;
     const district = districtAt(x, z);
@@ -14,7 +21,8 @@ export function buildBuildings(scene, random) {
     const diagonal = crossesDiagonal(x, z, 34, 34);
     const blockWidth = district.type === 'old' ? 14 : district.type === 'dock' ? 32 : 34;
     const blockDepth = district.type === 'old' ? 32 : district.type === 'dock' ? 28 : 34;
-    const landmark = (x === 31 && z === 31) || (x === -219 && z === 81);
+    const landmark = (x === 31 && z === 31) || (x === -219 && z === 81)
+      || (x === 181 && z === 31) || (x === 81 && z === -119);
     parcels.push({ x, z, district: district.type, park, yard, diagonal, blockWidth, blockDepth });
     if (yard || landmark) continue;
     if (park) {
@@ -65,9 +73,15 @@ export function buildBuildings(scene, random) {
         roofs.push({x:bx,y:h+1.3,z:bz,w:w*.6,h:1.3,d:d*.6,color:0x7f8990});
         trims.push({x:bx,y:h*.5,z:bz-d/2-.07,w:.16,h:h*.9,d:.12,color:0xd9c4a4});
       }
-      if (district.type === 'beach' || district.type === 'old') {
-        trims.push({x:bx,y:2.7,z:bz-d/2-.9,w:w-.5,h:.22,d:2,color:random.pick([0x54a399,0xda7d72,0xf1c276])});
-      }
+      trims.push({
+        x: bx,
+        y: district.type === 'dock' ? 1.4 : 2.7,
+        z: bz - d / 2 - .9,
+        w: Math.max(3, w - .5),
+        h: district.type === 'downtown' ? .42 : .22,
+        d: 2,
+        color: accents[district.type]
+      });
     }
   }
   createBatch(scene, boxGeometry, material(0xffffff), walls);

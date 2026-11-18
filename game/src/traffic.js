@@ -1,3 +1,4 @@
+// Populate parked cars and lane-following traffic with intersection stops.
 import * as THREE from 'three';
 import { createVehicle,poseVehicle } from './vehicles.js';
 import { createRandom } from './world/random.js';

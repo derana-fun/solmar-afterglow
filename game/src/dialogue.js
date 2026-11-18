@@ -1,3 +1,4 @@
+// Display timed contact dialogue with a procedural portrait.
 import { drawPortrait } from './portraits.js';
 
 export function createDialogue() {

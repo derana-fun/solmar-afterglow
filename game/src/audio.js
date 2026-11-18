@@ -1,3 +1,4 @@
+// Synthesize engine, tyre, ambient, radio and distance-based police sound.
 import { createRadio } from './radio.js';
 import { createRandom } from './world/random.js';
 import { createSiren } from './siren.js';
@@ -39,14 +40,14 @@ export function createAudio() {
     dispose(){siren.dispose();},
 
     mute(value){muted=value;if(master)master.gain.setTargetAtTime(value?0:.55,context.currentTime,.08);},
-    update(player,time){
+    update(player,time,policeDistance=0){
       if(!context||context.state!=='running')return;
       const car=player.car,speed=Math.abs(car?.speed||0),now=context.currentTime;
       engine.frequency.setTargetAtTime(34+speed*3.4+(speed%9)*4,now,.09);engineGain.gain.setTargetAtTime(car ? .045+speed*.001 : 0,now,.15);
       squeal.frequency.setTargetAtTime(670+Math.sin(time*18)*70,now,.03);squealGain.gain.setTargetAtTime(car?.drifting ? .027 : 0,now,.05);
       ambientGain.gain.setTargetAtTime(.13+Math.sin(time*.12)*.025,now,.3);
       if(!muted)radio.update();
-      siren.update(time);
+      siren.update(time,policeDistance);
     }
   };
 }

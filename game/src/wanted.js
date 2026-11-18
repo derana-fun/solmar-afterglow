@@ -1,3 +1,4 @@
+// Accumulate crime heat and decay it after breaking police sight.
 export function createWanted() {
   let heat = 0;
   let unseen = 0;
