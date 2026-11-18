@@ -1,32 +1,116 @@
 import { poseVehicle } from './vehicles.js';
 import { animateCharacter } from './character.js';
+import { glow, sign } from './world/geometry.js';
 
-export function stageShot(name,game) {
-  const {player,traffic,pedestrians,cameraRig,hud,minimap,lighting,city}=game;
-  const car=traffic.cars.find(car=>car.owner==='parked'&&car.type===0);
-  car.position.set(-48,0,-294);car.heading=Math.PI/2;car.speed=24;car.steer=.08;car.occupied=true;car.owner='player';poseVehicle(car);
-  player.car=car;player.model.visible=false;player.position.copy(car.position);city.time=132.5;city.water.material.uniforms.time.value=132.5;
-  // Place actual traffic and walkers around the beach segment without running wall-clock simulation.
-  const beachCars=[[-24,-291.5,Math.PI/2],[-7,-296.4,-Math.PI/2],[-78,-296.4,-Math.PI/2],[18,-291.5,Math.PI/2],[54,-296.4,-Math.PI/2]];
-  beachCars.forEach(([x,z,heading],index)=>{const vehicle=traffic.cars[index];vehicle.position.set(x,0,z);vehicle.heading=heading;vehicle.speed=8;poseVehicle(vehicle);});
-  pedestrians.people.slice(0,18).forEach((person,index)=>{person.position.set(-96+index*9,.03,index%2?-302:-283);person.heading=index%2?Math.PI/2:-Math.PI/2;animateCharacter(person,1,index*.2);});
-  let screen='play';
-  if(name==='foot') {
-    car.occupied=false;player.car=null;player.model.visible=true;player.position.set(-9,.03,-39);player.heading=1.2;animateCharacter(player,2,.5);
-    cameraRig.setPose([-13.7,2.8,-42.4],[0,2.9,-34]);
-    const walkers=[[-2,-38],[2,-38],[9,-39],[14,-54],[18,-54],[21,-37],[27,-37],[13,-33],[10,-31]];
-    walkers.forEach(([x,z],index)=>{const person=pedestrians.people[index];person.phase=0;person.position.set(x,.03,z);person.heading=index%2?Math.PI/2:-Math.PI/2;animateCharacter(person,1,index*.3);});
-    for(const person of pedestrians.people.slice(walkers.length,18))person.position.z=-302;
-    traffic.cars[1].position.set(-12,0,-46);traffic.cars[1].heading=Math.PI/2;poseVehicle(traffic.cars[1]);
-  } else if(name==='title') {
-    screen='title';cameraRig.setPose([-151,78,-391],[8,4,-195]);
-  } else if(name==='map') {
-    screen='map';cameraRig.setPose([-62,4.4,-299],[-30,1.6,-294]);
+function park(car, x, z, heading, speed = 0) {
+  car.position.set(x, 0, z);
+  car.heading = heading;
+  car.speed = speed;
+  poseVehicle(car);
+}
+
+function placeWalker(person, x, z, heading) {
+  person.position.set(x, .03, z);
+  person.heading = heading;
+  animateCharacter(person, 1, .2);
+}
+
+function stageChase(game) {
+  const { player, traffic, pedestrians, police, wanted, cameraRig, missions, dialogue, lighting } = game;
+  const car = traffic.cars.find(item => item.owner === 'parked' && item.type === 0);
+  park(car, -48, -294, Math.PI / 2, 31.5);
+  car.occupied = true;
+  player.car = car;
+  player.model.visible = false;
+  player.position.copy(car.position);
+  player.cash = 5780;
+  player.health = 82;
+  player.armor = 64;
+  missions.restore({ index: 4, respect: 8 });
+  missions.start();
+  wanted.crime(14);
+  police.update(1 / 60);
+  police.units.slice(0, 2).forEach((unit, index) => {
+    unit.model.position.set(-54 - index * 3, 0, -291 - index * 6);
+    unit.model.rotation.y = Math.PI / 2;
+    unit.flares[index].material.opacity = 1;
+    unit.flares[1 - index].material.opacity = .5;
+  });
+  police.roadblock.position.set(-14, 0, -294);
+  police.roadblock.rotation.y = Math.PI / 2;
+  const { model, beam, spot } = police.helicopter;
+  model.position.set(-51, 10.8, -294);
+  model.rotation.y = .8;
+  beam.scale.set(.62, .45, .62);
+  beam.position.set(-51, 5.4, -294);
+  spot.position.set(-51, .04, -294);
+  spot.scale.setScalar(.65);
+  const trafficSetup = [[-26, -290.8, 1.57], [-4, -297, -1.57], [18, -290.7, 1.57], [37, -296, -1.57]];
+  trafficSetup.forEach(([x, z, heading], index) => park(traffic.cars[index], x, z, heading, 9));
+  pedestrians.people.slice(0, 18).forEach((person, index) => {
+    placeWalker(person, -50 + index * 9, index % 2 ? -302 : -283, Math.PI / 2);
+  });
+  dialogue.show('Mara Venn', 'Keep the ledger moving. Patrols have the boulevard and an air unit over the beach.', 60);
+  lighting.night(.26);
+  cameraRig.setPose([-70, 8.2, -304], [-32, 2.3, -295]);
+}
+
+function stageGunfight(game) {
+  const { player, traffic, enemies, missions, combat, cameraRig, lighting, scene } = game;
+  player.position.set(-7, .03, 4.5);
+  player.heading = Math.PI / 2;
+  player.health = 68;
+  player.armor = 35;
+  player.cash = 3800;
+  animateCharacter(player, 1, .35);
+  missions.restore({index: 6, respect: 15});
+  missions.start();
+  enemies.spawn([[5, 3], [10, 9], [16, 5]]);
+  park(traffic.cars[1], 13, 10, Math.PI / 2);
+  sign(scene, 'GLASS CURRENT', 16, 5, 12.3, 11, 2.8, Math.PI,
+    { background: '#361e55', color: '#ff9eec', subtitle: 'GOLDLINE AFTER DARK' });
+  glow(scene, 0xff5add, 16, 4, 12, 13, .65);
+  glow(scene, 0x5fc8ff, 2, 4, -1, 9, .65);
+  lighting.night(.84);
+  cameraRig.setPose([-12.7, 2.8, .8], [7, 1.55, 6.2]);
+  scene.updateMatrixWorld(true);
+  combat.switch(1);
+  combat.update(0);
+  combat.fire(enemies.people[0].position);
+  combat.update(.026);
+  enemies.people[1].windup = .1;
+  enemies.update(.02);
+}
+
+export function stageShot(name, game) {
+  const { player, traffic, cameraRig, hud, minimap, lighting, city, markers, dialogue, missions } = game;
+  city.time = 132.5;
+  city.water.material.uniforms.time.value = city.time;
+  let screen = 'play';
+  if (name === 'drive') {
+    stageChase(game);
+    dialogue.hide();
+    hud.dismissToast();
+  } else if (name === 'foot') {
+    stageGunfight(game);
+    game.police.update(1 / 60);
+    dialogue.hide();
+  } else if (name === 'title') {
+    screen = 'title';
+    cameraRig.setPose([-151, 78, -391], [8, 4, -195]);
   } else {
-    cameraRig.setPose([-59.5,4.6,-297.5],[-31,1.5,-293]);
+    screen = 'map';
+    missions.restore({ index: 3, respect: 5 });
+    player.cash = 4250;
+    cameraRig.setPose([-62, 4.4, -299], [-30, 1.6, -294]);
+    minimap.drawFull(player, traffic.cars);
+    minimap.drawStory(missions.snapshot(), player.cash);
   }
-  lighting.update(player.car?.position||player.position);
-  hud.show(screen);hud.update(player,traffic.cars);minimap.draw(player,traffic.cars);
-  if(screen==='map')minimap.drawFull(player,traffic.cars);
+  lighting.update(player.position);
+  cameraRig.camera.updateMatrixWorld();
+  if (screen === 'play') markers.update(0, player.position, cameraRig.camera);
+  hud.show(screen);
+  hud.update(player, traffic.cars);
+  minimap.draw(player, traffic.cars);
   return screen;
 }

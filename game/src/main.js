@@ -166,7 +166,10 @@ function frame(now) {
   if(shot){window.__shotReady=true;return;}
   requestAnimationFrame(frame);
 }
-if(shot)screen=stageShot(shot,game);
+if(shot){
+  screen='play';
+  screen=stageShot(shot,game);
+}
 else{hud.show('title');cameraRig.setPose([-151,78,-391],[8,4,-195]);}
 // Read-only diagnostics for the browser smoke check.
 window.__solmar={getState:()=>({screen,seed,time:city.time,position:[player.position.x,player.position.z],heading:player.car?.heading??player.heading,vehicle:player.car?.spec.name??null,speed:player.car?.speed??player.speed,drifting:player.car?.drifting??false,cars:traffic.cars.length,pedestrians:pedestrians.people.length,buildings:city.colliders.length,drawCalls:renderer.info.render.calls,

@@ -21,6 +21,10 @@ export function createHUD() {
       element('toast').classList.add('visible');
       element('status').textContent = text;
     },
+    dismissToast() {
+      toastUntil = 0;
+      element('toast').classList.remove('visible');
+    },
     card(title, text = '') {
       element('result-card').replaceChildren();
       const heading = document.createElement('h2');
@@ -65,7 +69,10 @@ export function createHUD() {
         element('respect').textContent = `${missions.respect} REP`;
         element('response').querySelector('p').textContent = police.response || 'Patrols monitoring Solmar';
         const objective = missions.objective();
-        element('objective-text').textContent = typeof objective === 'string' ? objective : objective.text;
+        const target = missions.target();
+        const distance = target ? Math.round(Math.hypot(target[0] - position.x, target[1] - position.z)) : null;
+        const text = typeof objective === 'string' ? objective : objective.text;
+        element('objective-text').textContent = distance === null ? text : `${text} · ${distance} m`;
         const job = missions.job;
         document.querySelector('.objective h2').textContent = job?.title || 'A borrowed name';
         document.querySelector('.objective .eyebrow').textContent = missions.active ? 'STORY / IN PROGRESS' : 'STORY / E TO ACCEPT';

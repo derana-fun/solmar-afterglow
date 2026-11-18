@@ -74,6 +74,16 @@ export function createMinimap(city) {
     drawBase(ctx,city,project,scale,false);
     for(const car of cars){const p=project(car.position.x,car.position.z);ctx.fillStyle=car===player.car?GOLD:'#f4c0a2';ctx.fillRect(p.x-2.5,p.y-2.5,5,5);}
     drawMarkers(ctx,project);
+    const target=game?.missions.target();
+    if(target){
+      const point=project(...target),dx=point.x-160,dy=point.y-160,distance=Math.hypot(dx,dy);
+      if(distance>140){
+        ctx.save();ctx.translate(160+dx/distance*139,160+dy/distance*139);
+        ctx.rotate(Math.atan2(dy,dx));ctx.beginPath();ctx.moveTo(9,0);ctx.lineTo(-7,-7);
+        ctx.lineTo(-7,7);ctx.closePath();ctx.fillStyle=GOLD;ctx.strokeStyle='#202638';
+        ctx.lineWidth=3;ctx.fill();ctx.stroke();ctx.restore();
+      }
+    }
     drawPlayer(ctx,{x:160,y:160},heading,12);ctx.restore();
   }
   function drawFull(player,cars) {
@@ -96,7 +106,10 @@ export function createMinimap(city) {
     drawPlayer(mapCtx,project((player.car?.position||player.position).x,(player.car?.position||player.position).z),player.car?.heading??player.heading,11);
     mapCtx.textAlign='left';mapCtx.fillStyle=INK;mapCtx.font='bold 14px Arial';mapCtx.fillText('FOUR DISTRICTS. ONE EVENING.',70,300);
     mapCtx.fillStyle=MUTED;mapCtx.font='12px Arial';['01  Sunset Quay / the beach strip','02  Goldline / downtown','03  Mirador / old town','04  Tideline Port / docks'].forEach((text,i)=>mapCtx.fillText(text,70,332+i*27));
-    mapCtx.fillStyle=GOLD;mapCtx.fillText('N',1115,92);mapCtx.strokeStyle=GOLD;mapCtx.beginPath();mapCtx.moveTo(1120,100);mapCtx.lineTo(1120,148);mapCtx.stroke();
+    mapCtx.fillStyle=GOLD;mapCtx.fillText('N',1080,592);
+    mapCtx.strokeStyle=GOLD;mapCtx.lineWidth=2;mapCtx.beginPath();
+    mapCtx.moveTo(1077,611);mapCtx.lineTo(1085,602);mapCtx.lineTo(1093,611);
+    mapCtx.moveTo(1085,602);mapCtx.lineTo(1085,640);mapCtx.stroke();
     mapCtx.fillStyle=MUTED;mapCtx.fillText('0                 100 m',1050,704);mapCtx.fillRect(1050,682,97,2);
   }
   function drawStory(progress,cash){

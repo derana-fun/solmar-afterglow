@@ -131,14 +131,15 @@ export function createCombat(game, enemies) {
     tracers.push({ line, life: .11 });
   }
 
-  function fire() {
+  function fire(point) {
     if (player.car || !canControl()) return false;
     const weapon = weapons.spend();
     if (!weapon) {
       if (weapons.current.ammo === 0 && !weapons.current.reloading) hud.toast('Empty. Press G to reload.');
       return false;
     }
-    targetPoint();
+    if (point) aim.set(point.x, 1.2, point.z);
+    else targetPoint();
     origin.set(player.position.x, 1.3, player.position.z);
     direction.copy(aim).sub(origin).normalize();
     const pellets = weapon.pellets || 1;

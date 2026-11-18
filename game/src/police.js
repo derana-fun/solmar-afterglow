@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { box, material } from './world/geometry.js';
+import { box, glow, material, sign } from './world/geometry.js';
 import { moveWithCollisions, isBlocked } from './collision.js';
 import { roadCenter } from './world/layout.js';
 import { createHelicopter } from './helicopter.js';
@@ -15,10 +15,22 @@ function createCruiser(scene, index) {
   box(model, 0, .8, -1.65, 1.93, .14, .52, 0x202c3a);
   box(model, 0, 1.53, -.1, 1.34, .13, .42, 0x243343);
   const lights = [];
+  const flares = [];
   for (const side of [-1, 1]) {
-    lights.push(box(model, side * .43, 1.64, -.1, .43, .16, .3,
-      side < 0 ? 0x44aaff : 0xff424d,
-      { emissive: side < 0 ? 0x1677ff : 0xff171d, emissiveIntensity: 2 }));
+    const color = side < 0 ? 0x429dff : 0xff434e;
+    const lamp = box(model, side * .43, 1.64, -.1, .48, .19, .36, color, { emissive: color });
+    lamp.material = lamp.material.clone();
+    lights.push(lamp);
+    flares.push(glow(model, color, side * .43, 1.66, -.1, 2.3, .62));
+    box(model, side * .64, .61, 2.26, .45, .18, .04, 0xffe4b2, { emissive: 0xffc37d });
+    glow(model, 0xffdfab, side * .64, .61, 2.28, 1.4, .65);
+    box(model, side * .65, .61, -2.26, .52, .16, .04, 0xff564f, { emissive: 0xff271c });
+  }
+  sign(model, 'SOLMAR', 0, .56, 2.28, 1.08, .24, 0,
+    { background: '#152b4b', color: '#eaf4ff' });
+  for (const side of [-1, 1]) {
+    sign(model, 'PATROL', side * .98, .65, .02, 1.65, .32, side * Math.PI / 2,
+      { background: '#18365d', color: '#eaf4ff' });
   }
   const wheels = [];
   for (const side of [-1, 1]) for (const z of [-1.45, 1.45]) {
@@ -28,7 +40,7 @@ function createCruiser(scene, index) {
     model.add(wheel);
     wheels.push(wheel);
   }
-  return { model, lights, wheels, index, speed: 0, heading: 0, flashing: index * .3, engaged: false };
+  return { model, lights, flares, wheels, index, speed: 0, heading: 0, flashing: index * .3, engaged: false };
 }
 
 function visible(from, to, colliders) {
@@ -111,7 +123,7 @@ export function createPolice(game, wanted) {
     const targetHeading = Math.atan2(dx, dz);
     const turn = Math.atan2(Math.sin(targetHeading - unit.heading), Math.cos(targetHeading - unit.heading));
     unit.heading += turn * Math.min(1, dt * 3.5);
-    unit.speed = distance < 1.2 ? 0 : Math.min(maxSpeed, distance * 1.35);
+    unit.speed = distance < .5 ? 0 : Math.min(maxSpeed, distance * 1.65);
     const moveX = Math.sin(unit.heading) * unit.speed * dt;
     const moveZ = Math.cos(unit.heading) * unit.speed * dt;
     if (isBlocked(position.x + moveX, position.z + moveZ, 1.4, game.city.colliders)) {
@@ -128,6 +140,8 @@ export function createPolice(game, wanted) {
     const phase = Math.sin(unit.flashing * 14) > 0;
     unit.lights[0].material.emissiveIntensity = phase ? 2.8 : .08;
     unit.lights[1].material.emissiveIntensity = phase ? .08 : 2.8;
+    unit.flares[0].material.opacity = wanted.stars ? (phase ? .8 : .1) : 0;
+    unit.flares[1].material.opacity = wanted.stars ? (phase ? .1 : .8) : 0;
     unit.wheels.forEach(wheel => wheel.rotation.x += unit.speed * dt / .38);
   }
 

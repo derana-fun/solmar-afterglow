@@ -30,20 +30,20 @@ try{
   const state='window.__solmar.getState()';
   const getState=()=>evaluate(state);
   const screen=name=>until(`${state}.screen===${JSON.stringify(name)}`);
-  async function held(keys,check){
+  async function held(keys,check,timeout=30000){
     let modifiers=0;
     for(const [code,key] of keys){
       if(code==='ShiftLeft')modifiers|=8;
       await send('Input.dispatchKeyEvent',{type:'keyDown',code,key,modifiers});
     }
-    try{await until(check,30000);}finally{
+    try{await until(check,timeout);}finally{
       for(const [code,key] of keys.toReversed()){
         if(code==='ShiftLeft')modifiers&=~8;
         await send('Input.dispatchKeyEvent',{type:'keyUp',code,key,modifiers});
       }
     }
   }
-  const press=(code,key,check)=>held([[code,key]],check);
+  const press=(code,key,check,timeout)=>held([[code,key]],check,timeout);
   async function click(id){const point=await evaluate(`(()=>{const r=document.getElementById(${JSON.stringify(id)}).getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);await send('Input.dispatchMouseEvent',{type:'mousePressed',...point,button:'left',clickCount:1});await send('Input.dispatchMouseEvent',{type:'mouseReleased',...point,button:'left',clickCount:1});}
   await send('Runtime.enable');await send('Log.enable');await send('Page.enable');await send('Network.enable');
   await send('Emulation.setDeviceMetricsOverride',{width:1280,height:800,deviceScaleFactor:1,mobile:false});
@@ -86,6 +86,95 @@ try{
     console.log('PLAY CHECK', {initial,driving,continued,onFoot:await getState()});
     const screenshot=await send('Page.captureScreenshot',{format:'png'});
     await writeFile(resolve(root,'.captures/play-check.png'),Buffer.from(screenshot.data,'base64'));
+
+    // Seed only valid checkpoints; every action after Continue uses browser input.
+    const saveKey='solmar.afterglow.save.v1';
+    // SwiftShader can advance only a few seconds of simulation per wall-clock minute.
+    const gameplayTimeout=180000;
+    async function continueAfterReload(save){
+      if((await getState()).screen==='play')await press('Escape','Escape',`${state}.screen==="paused"`);
+      if((await getState()).screen==='paused'){await click('back-title');await screen('title');}
+      if(save)await evaluate(`localStorage.setItem(${JSON.stringify(saveKey)},${JSON.stringify(JSON.stringify(save))})`);
+      const origin=await evaluate('performance.timeOrigin');
+      await send('Page.reload');
+      await until(`performance.timeOrigin!==${origin} && window.__solmar?.ready && ${state}.screen==="title"`);
+      await click('continue');await screen('play');
+    }
+    async function fireUntil(check){
+      const point=await evaluate('(()=>{const r=document.getElementById("game").getBoundingClientRect();return {x:r.x+r.width*.6,y:r.y+r.height*.45}})()');
+      await send('Input.dispatchMouseEvent',{type:'mouseMoved',...point});
+      await send('Input.dispatchMouseEvent',{type:'mousePressed',...point,button:'left',buttons:1,clickCount:1});
+      try{await until(check,gameplayTimeout);}finally{
+        await send('Input.dispatchMouseEvent',{type:'mouseReleased',...point,button:'left',buttons:0,clickCount:1});
+      }
+    }
+    const checkpoint={version:2,seed:1,cash:2450,health:100,armor:50,mission:{index:0,respect:0},position:[-33,-294],heading:Math.PI/2,car:0};
+    await continueAfterReload(checkpoint);
+    const deliveryStart=await getState();
+    assert(deliveryStart.vehicle,'Delivery checkpoint restores a vehicle');
+    assert.deepEqual(deliveryStart.mission,{index:0,respect:0,active:false,phase:'available',target:[-33,-301]});
+    await press('KeyE','e',`${state}.mission.active`);
+    assert.deepEqual((await getState()).mission.target,[94,-294],'E accepts the delivery');
+    await press('KeyW','w',`${state}.mission.index===1`,gameplayTimeout);
+    const delivered=await getState();
+    assert.equal(delivered.cash,deliveryStart.cash+450,'Delivery pays its reward');
+    assert.equal(delivered.mission.respect,1,'Delivery awards respect');
+    assert.equal(delivered.mission.active,false);
+    assert.equal(delivered.mission.phase,'available');
+    const deliverySave=await evaluate(`JSON.parse(localStorage.getItem(${JSON.stringify(saveKey)}))`);
+    assert.deepEqual(deliverySave.mission,{index:1,respect:1},'Completion autosaves progress');
+    assert.equal(deliverySave.cash,delivered.cash,'Completion autosaves reward');
+    await continueAfterReload();
+    const restored=await getState();
+    assert.equal(restored.cash,delivered.cash,'Reward survives a page reload and Continue');
+    assert.equal(restored.mission.index,1,'Next mission survives a page reload');
+    assert.equal(restored.mission.respect,1,'Respect survives a page reload');
+    assert.equal(restored.mission.active,false,'Continue does not restart the completed job');
+
+    const streetSave={...deliverySave,position:[-69,-244],heading:Math.PI/2,car:null,health:65,armor:50};
+    await continueAfterReload(streetSave);
+    await press('Digit2','2',`${state}.weapons.slot===1`);
+    assert.equal((await getState()).weapons.weapons[1].name,'SHOTGUN');
+    await press('KeyQ','q',`${state}.weapons.slot===0`);
+    await press('Digit2','2',`${state}.weapons.slot===1`);
+    await press('Digit1','1',`${state}.weapons.slot===0`);
+    const loaded=(await getState()).weapons.weapons[0];
+    await fireUntil(`${state}.weapons.weapons[0].ammo<${loaded.ammo} && ${state}.wanted>0`);
+    const fired=(await getState()).weapons.weapons[0];
+    assert.equal(fired.reserve,loaded.reserve,'Firing spends magazine rounds, not reserve');
+    await press('KeyG','g',`${state}.weapons.weapons[0].ammo===${loaded.ammo}`,gameplayTimeout);
+    await press('Escape','Escape',`${state}.screen==="paused"`);
+    const reloaded=await getState();
+    assert.equal(reloaded.weapons.weapons[0].reserve,loaded.reserve-(loaded.ammo-fired.ammo),'G reload transfers exactly the spent rounds');
+    assert.deepEqual(reloaded.weapons.weapons[1],{name:'SHOTGUN',ammo:6,reserve:36},'Pistol use leaves the other weapon unchanged');
+    assert.equal(reloaded.result,'','Reload finishes before police recovery');
+
+    // Separate pursuit from reload timing so arrest cannot mask an ammo check.
+    await continueAfterReload(streetSave);
+    const patrol=await getState();
+    assert.equal(patrol.wanted,0);
+    assert.equal(patrol.health,65,'Recovery scenario starts with an injured player');
+    assert.equal(patrol.police.length,1,'One patrol remains visible without a wanted level');
+    await fireUntil(`${state}.wanted>=3 && ${state}.police.length>=2`);
+    const pursuit=await getState();
+    assert(pursuit.heat>40,'Repeated actual shots escalate beyond two stars');
+    assert(pursuit.weapons.weapons[0].ammo<=9,'Escalation consumes at least three pistol rounds');
+    const nearest=positions=>Math.min(...positions.map(([x,z])=>Math.hypot(x-pursuit.position[0],z-pursuit.position[1])));
+    const responseDistance=nearest(pursuit.police);
+    await until(`Math.min(...${state}.police.map(([x,z])=>Math.hypot(x-(${pursuit.position[0]}),z-(${pursuit.position[1]}))))<${responseDistance-1}`,gameplayTimeout);
+    await until(`${state}.result==="BUSTED"`,gameplayTimeout);
+    await press('Escape','Escape',`${state}.screen==="paused"`);
+    const recovered=await getState();
+    assert.equal(recovered.cash,patrol.cash-350,'Arrest charges the recovery penalty once');
+    assert.equal(recovered.health,100,'Arrest restores health');
+    assert.equal(recovered.armor,25,'Arrest removes armor');
+    assert.equal(recovered.wanted,0,'Arrest clears the wanted level');
+    assert.equal(recovered.heat,0);
+    assert.equal(recovered.vehicle,null);
+    assert.deepEqual(recovered.position,[-51,-301],'Arrest returns the player to the safehouse');
+    assert.equal(recovered.mission.index,1,'Recovery retains completed missions');
+    assert.equal(recovered.mission.respect,1,'Recovery retains earned respect');
+    console.log('STAGE 2 PLAY CHECK',{delivered,restored,reloaded,pursuit,recovered});
   }
   assert.deepEqual(errors,[],'No browser runtime exceptions');
 }finally{socket?.close();chrome.kill('SIGTERM');}

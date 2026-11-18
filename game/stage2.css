@@ -23,7 +23,7 @@
 .weapon { display: flex; justify-content: space-between; gap: 8px; font-size: 10px; color: #bdb2be; padding: 7px 0; }
 .weapon b { color: #eee2d9; font-size: 12px; }
 .weapon.active { color: var(--gold); border-bottom: 1px solid #ffd38688; }
-.dialogue { position: absolute; bottom: 8%; left: 27%; width: 44%; display: flex; padding: 13px; gap: 14px; border-radius: 7px; }
+.dialogue { position: absolute; top: 8%; bottom: auto; left: 36%; width: 44%; display: flex; padding: 13px; gap: 14px; border-radius: 7px; }
 .dialogue[hidden], .result-card[hidden] { display: none; }
 .dialogue canvas { width: 65px; height: 65px; flex-shrink: 0; border: 1px solid #ffd38666; }
 .dialogue b { color: var(--gold); letter-spacing: 2px; font-size: 11px; }
@@ -55,7 +55,10 @@ body.hit #vignette { box-shadow: inset 0 0 140px #ff382eb0; }
   .objective { width: 285px; padding: 12px 15px; }
   .objective h2 { font-size: 18px; }
   .response { top: 30%; }
-  .dialogue { bottom: 8%; padding: 9px; }
+  .dialogue { top: 8%; padding: 9px; }
   .dialogue p { font-size: 13px; }
   .minimap-shell { width: 145px; height: 145px; }
+}
+@media (max-width: 900px) {
+  .dialogue { left: 32%; width: 48%; }
 }
