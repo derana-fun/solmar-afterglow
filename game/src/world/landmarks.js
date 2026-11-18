@@ -37,6 +37,7 @@ export function buildLandmarks(scene, colliders, palms) {
   }
 
   // Coastal roads add a raised hillside drive and a low sea causeway.
+  block(320, -.14, 6, 29, .12, 336, 0x377d88);
   for (const route of SCENIC_ROUTES) {
     for (let index = 1; index < route.points.length; index++) {
       const [x0, z0] = route.points[index - 1], [x1, z1] = route.points[index];
@@ -47,6 +48,9 @@ export function buildLandmarks(scene, colliders, palms) {
         const x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
         const y = surfaceHeight(x, z);
         const vertical = x0 === x1;
+        if (x < -309 && vertical) {
+          block(x, y / 2 - .25, z, 22, y + .45, distance / count + .2, 0x9c9772);
+        }
         block(x, y - .22, z, vertical ? route.width : distance / count + .1,
           .44, vertical ? distance / count + .1 : route.width, 0x555260);
         if (step % 4 === 0) {

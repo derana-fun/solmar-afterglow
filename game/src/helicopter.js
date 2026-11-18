@@ -4,6 +4,7 @@ import { box } from './world/geometry.js';
 
 export function createHelicopter(scene) {
   const model = new THREE.Group();
+  model.visible = false;
   scene.add(model);
   box(model, 0, 0, 0, 2.8, .82, 1.5, 0x323b4c);
   const nose = new THREE.Mesh(
@@ -31,7 +32,8 @@ export function createHelicopter(scene) {
   }
   const beam = new THREE.Mesh(
     new THREE.ConeGeometry(4.8, 24, 16, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0xffe5a2, transparent: true, opacity: .18, side: THREE.DoubleSide, depthWrite: false })
+    new THREE.MeshBasicMaterial({ color: 0xffe5a2, transparent: true,
+      opacity: .18, side: THREE.DoubleSide, depthWrite: false })
   );
   beam.position.y = -13;
   beam.rotation.x = Math.PI;

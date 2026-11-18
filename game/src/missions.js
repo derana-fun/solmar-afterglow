@@ -175,9 +175,13 @@ export function createMissions(game) {
     if (job.mechanic === 'stealth' && phase === 'active') {
       return `Approach on foot, quietly · ${Math.ceil(Math.max(0, QUIET_SECONDS - quietTime))}s`;
     }
-    if (job.mechanic === 'shootout' && phase === 'active') return `Clear dock guards · ${livingEnemies(game.enemies)} remaining`;
+    if (job.mechanic === 'shootout' && phase === 'active') {
+      return `Clear dock guards · ${livingEnemies(game.enemies)} remaining`;
+    }
     if (job.mechanic === 'shootout' && phase === 'escape') return `Drive out of ${job.district}`;
-    if (job.mechanic === 'final-job' && phase === 'active') return `Find the ledger · ${livingEnemies(game.enemies)} guards remaining`;
+    if (job.mechanic === 'final-job' && phase === 'active') {
+      return `Find the ledger · ${livingEnemies(game.enemies)} guards remaining`;
+    }
     if (job.mechanic === 'final-job' && phase === 'escape') return 'Take the ledger to the south gate';
     if (timer > 0) return `${job.objective} · ${Math.ceil(timer)}s`;
     return job.objective;

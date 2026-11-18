@@ -34,7 +34,10 @@ function drawBase(ctx,city,project,scale,full) {
       ctx.fillRect(p.x + 3 * scale, p.y + 18 * scale, 26 * scale, 10 * scale);
     }
     ctx.globalAlpha = 1;
-    if(full&&!parcel.park&&parcel.district!=='old'&&parcel.district!=='dock'){ctx.fillStyle='#7d8278';ctx.fillRect(p.x+3*scale,p.y+3*scale,11*scale,23*scale);ctx.fillRect(p.x+18*scale,p.y+3*scale,10*scale,23*scale);}
+    if(full&&!parcel.park&&parcel.district!=='old'&&parcel.district!=='dock'){
+      ctx.fillStyle='#7d8278';ctx.fillRect(p.x+3*scale,p.y+3*scale,11*scale,23*scale);
+      ctx.fillRect(p.x+18*scale,p.y+3*scale,10*scale,23*scale);
+    }
   }
   ctx.strokeStyle='#b9b6a0';ctx.lineWidth=(full?6:5)*scale;
   ctx.beginPath();
@@ -90,7 +93,9 @@ function drawBase(ctx,city,project,scale,full) {
   }
 }
 function drawPlayer(ctx,p,heading,size) {
-  ctx.save();ctx.translate(p.x,p.y);ctx.rotate(-heading);ctx.beginPath();ctx.moveTo(0,size);ctx.lineTo(-size*.65,-size*.7);ctx.lineTo(0,-size*.35);ctx.lineTo(size*.65,-size*.7);ctx.closePath();ctx.fillStyle=GOLD;ctx.strokeStyle='#242438';ctx.lineWidth=3;ctx.stroke();ctx.fill();ctx.restore();
+  ctx.save();ctx.translate(p.x,p.y);ctx.rotate(-heading);ctx.beginPath();ctx.moveTo(0,size);
+  ctx.lineTo(-size*.65,-size*.7);ctx.lineTo(0,-size*.35);ctx.lineTo(size*.65,-size*.7);ctx.closePath();
+  ctx.fillStyle=GOLD;ctx.strokeStyle='#242438';ctx.lineWidth=3;ctx.stroke();ctx.fill();ctx.restore();
 }
 export function createMinimap(city) {
   const canvas=document.getElementById('minimap'),ctx=canvas.getContext('2d');
@@ -120,7 +125,10 @@ export function createMinimap(city) {
     ctx.clearRect(0,0,320,320);ctx.save();ctx.beginPath();ctx.arc(160,160,158,0,Math.PI*2);ctx.clip();
     const scale=2.25,project=(x,z)=>({x:160+(x-position.x)*scale,y:160+(z-position.z)*scale});
     drawBase(ctx,city,project,scale,false);
-    for(const car of cars){const p=project(car.position.x,car.position.z);ctx.fillStyle=car===player.car?GOLD:'#f4c0a2';ctx.fillRect(p.x-2.5,p.y-2.5,5,5);}
+    for(const car of cars){
+      const p=project(car.position.x,car.position.z);ctx.fillStyle=car===player.car?GOLD:'#f4c0a2';
+      ctx.fillRect(p.x-2.5,p.y-2.5,5,5);
+    }
     drawMarkers(ctx,project);
     const target=game?.activities?.active
       ?game.activities.target
@@ -142,7 +150,10 @@ export function createMinimap(city) {
     mapCtx.fillStyle='#171f32';mapCtx.fillRect(0,0,width,height);
     const project=(x,z)=>({x:cx+x*scale,y:cy+z*scale});
     drawBase(mapCtx,city,project,scale,true);
-    for(const car of cars){const p=project(car.position.x,car.position.z);mapCtx.fillStyle='#fa8c75';mapCtx.beginPath();mapCtx.arc(p.x,p.y,2.7,0,Math.PI*2);mapCtx.fill();}
+    for(const car of cars){
+      const p=project(car.position.x,car.position.z);mapCtx.fillStyle='#fa8c75';mapCtx.beginPath();
+      mapCtx.arc(p.x,p.y,2.7,0,Math.PI*2);mapCtx.fill();
+    }
     for(const district of DISTRICTS) {
       const p=project(district.x,district.z);
       mapCtx.font='bold 13px Arial';mapCtx.textAlign='center';
@@ -165,8 +176,10 @@ export function createMinimap(city) {
       mapCtx.fillText(label, point.x, point.y - 11);
     }
     drawMarkers(mapCtx,project,true);
-    drawPlayer(mapCtx,project((player.car?.position||player.position).x,(player.car?.position||player.position).z),player.car?.heading??player.heading,11);
-    mapCtx.textAlign='left';mapCtx.fillStyle=INK;mapCtx.font='bold 14px Arial';mapCtx.fillText('FOUR DISTRICTS. ONE EVENING.',70,300);
+    const position=player.car?.position||player.position;
+    drawPlayer(mapCtx,project(position.x,position.z),player.car?.heading??player.heading,11);
+    mapCtx.textAlign='left';mapCtx.fillStyle=INK;mapCtx.font='bold 14px Arial';
+    mapCtx.fillText('FOUR DISTRICTS. ONE EVENING.',70,300);
     mapCtx.font='12px Arial';
     DISTRICTS.forEach((district,index)=>{
       const y=332+index*27;

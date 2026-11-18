@@ -5,7 +5,9 @@ export const boxGeometry = new THREE.BoxGeometry(1, 1, 1);
 const materials = new Map();
 export function material(color, options = {}) {
   const key = `${color}/${JSON.stringify(options)}`;
-  if (!materials.has(key)) materials.set(key, new THREE.MeshStandardMaterial({ color, roughness: .73, metalness: .05, ...options }));
+  if (!materials.has(key)) {
+    materials.set(key, new THREE.MeshStandardMaterial({ color, roughness: .73, metalness: .05, ...options }));
+  }
   return materials.get(key);
 }
 export function box(parent, x, y, z, width, height, depth, color, options = {}) {
@@ -35,7 +37,40 @@ export function createBatch(scene, geometry, mat, entries, shadows = true) {
   scene.add(mesh);
   return mesh;
 }
-export function textTexture(text, { color = '#ffda99', background = '#29283e', width = 512, height = 128, font = 'bold 66px Arial', subtitle = '' } = {}) {
+// Bake opaque vehicle body parts together; moving wheels remain separate.
+export function mergeBodyParts(parent) {
+  parent.updateMatrixWorld(true);
+  const parts = parent.children.filter(child => child.isMesh && !child.material.map && !child.material.transparent);
+  const groups = new Map();
+  for (const part of parts) {
+    const mat = part.material;
+    const key = [mat.roughness, mat.metalness, mat.emissive.getHex(), mat.emissiveIntensity].join('/');
+    if (!groups.has(key)) groups.set(key, { material: mat, positions: [], normals: [], colors: [] });
+    const group = groups.get(key);
+    const geometry = part.geometry.index ? part.geometry.toNonIndexed() : part.geometry.clone();
+    geometry.applyMatrix4(part.matrix);
+    const position = geometry.attributes.position, normal = geometry.attributes.normal;
+    for (let index = 0; index < position.count; index++) {
+      group.positions.push(position.getX(index), position.getY(index), position.getZ(index));
+      group.normals.push(normal.getX(index), normal.getY(index), normal.getZ(index));
+      group.colors.push(mat.color.r, mat.color.g, mat.color.b);
+    }
+    geometry.dispose();parent.remove(part);
+  }
+  for (const group of groups.values()) {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(group.positions, 3));
+    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(group.normals, 3));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(group.colors, 3));
+    const mat = group.material.clone();mat.color.set(0xffffff);mat.vertexColors = true;
+    const mesh = new THREE.Mesh(geometry, mat);
+    mesh.castShadow = mesh.receiveShadow = true;parent.add(mesh);
+  }
+}
+export function textTexture(text, {
+  color = '#ffda99', background = '#29283e', width = 512, height = 128,
+  font = 'bold 66px Arial', subtitle = ''
+} = {}) {
   const canvas = document.createElement('canvas');
   canvas.width = width; canvas.height = height;
   const ctx = canvas.getContext('2d');
@@ -49,7 +84,8 @@ export function textTexture(text, { color = '#ffda99', background = '#29283e', w
   return texture;
 }
 export function sign(parent, text, x, y, z, width, height, rotation = 0, colors = {}) {
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: textTexture(text, colors), side: THREE.DoubleSide }));
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height),
+    new THREE.MeshBasicMaterial({ map: textTexture(text, colors), side: THREE.DoubleSide }));
   mesh.position.set(x, y, z); mesh.rotation.y = rotation; parent.add(mesh);
   return mesh;
 }
@@ -63,7 +99,8 @@ export function glow(parent, color, x, y, z, size = 3, opacity = .5) {
     ctx.fillStyle = gradient; ctx.fillRect(0, 0, 64, 64);
     glowTexture = new THREE.CanvasTexture(canvas);
   }
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture, color,
+    transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false }));
   sprite.position.set(x, y, z); sprite.scale.set(size, size, 1); parent.add(sprite);
   return sprite;
 }

@@ -12,7 +12,9 @@ function lanePoint(ix,iz,heading) {
 function chooseNextNode(car,random) {
   let {ix,iz,dx,dz}=car.route;
   ix+=dx;iz+=dz;
-  if(ix<0||ix>WORLD.blocks||iz<0||iz>WORLD.blocks){dx=-dx;dz=-dz;ix=Math.max(0,Math.min(WORLD.blocks,ix));iz=Math.max(0,Math.min(WORLD.blocks,iz));}
+  if(ix<0||ix>WORLD.blocks||iz<0||iz>WORLD.blocks){
+    dx=-dx;dz=-dz;ix=Math.max(0,Math.min(WORLD.blocks,ix));iz=Math.max(0,Math.min(WORLD.blocks,iz));
+  }
   const turn=random.next();
   if(turn<.3){const old=dx;dx=dz*(turn<.15?1:-1);dz=old*(turn<.15?-1:1);}
   if(ix+dx<0||ix+dx>WORLD.blocks)dx=-dx;
@@ -28,10 +30,14 @@ export function createTraffic(scene,seed) {
     const dx=i%2?1:0,dz=i%2?0:1;
     car.route={ix,iz,dx,dz};car.heading=Math.atan2(dx,dz);car.position.copy(lanePoint(ix,iz,car.heading));
     car.position.x+=dx*random.range(5,35);car.position.z+=dz*random.range(5,35);
-    car.target=lanePoint(ix+dx,iz+dz,car.heading);car.cruise=random.range(6,10);car.owner='traffic';car.wait=0;poseVehicle(car);cars.push(car);
+    car.target=lanePoint(ix+dx,iz+dz,car.heading);car.cruise=random.range(6,10);
+    car.owner='traffic';car.wait=0;poseVehicle(car);cars.push(car);
   }
-  const parked=[[-44,-298,0,Math.PI/2],[-74,-298,1,Math.PI/2],[-4,-298,2,Math.PI/2],[45,-298,3,Math.PI/2],[57,31,0,0],[-91,57,1,Math.PI]];
-  for(const [x,z,type,heading] of parked){const car=createVehicle(scene,type);car.position.set(x,0,z);car.heading=heading;poseVehicle(car);cars.push(car);}
+  const parked=[[-44,-298,0,Math.PI/2],[-74,-298,1,Math.PI/2],[-4,-298,2,Math.PI/2],
+    [45,-298,3,Math.PI/2],[57,31,0,0],[-91,57,1,Math.PI]];
+  for(const [x,z,type,heading] of parked){
+    const car=createVehicle(scene,type);car.position.set(x,0,z);car.heading=heading;poseVehicle(car);cars.push(car);
+  }
   return {
     cars,random,
     update(dt,time,player){

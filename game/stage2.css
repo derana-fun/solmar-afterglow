@@ -1,3 +1,4 @@
+/* Extend the shared interface with story, combat and pursuit status. */
 .objective { top: 5%; left: 4%; width: 318px; }
 .objective h2 { font-family: Arial, sans-serif; font-size: 21px; margin: 10px 0; }
 .objective p { font-size: 14px; line-height: 1.4; color: #fff5e8; }
@@ -39,7 +40,10 @@
 .dialogue canvas { width: 65px; height: 65px; flex-shrink: 0; border: 1px solid #ffd38666; }
 .dialogue b { color: var(--gold); letter-spacing: 2px; font-size: 11px; }
 .dialogue p { margin: 8px 0 0; font-size: 15px; line-height: 1.4; }
-.result-card { position: absolute; left: 50%; top: 36%; transform: translateX(-50%); padding: 24px 40px; text-align: center; }
+.result-card {
+  position: absolute; left: 50%; top: 36%; transform: translateX(-50%);
+  padding: 24px 40px; text-align: center;
+}
 .result-card h2 { font-size: 32px; letter-spacing: 3px; color: var(--gold); margin: 0 0 10px; }
 .result-card p { margin: 0; font-size: 16px; }
 .map-corner { left: 4%; bottom: 5%; }
@@ -60,16 +64,28 @@
 .controls dl { gap: 10px 8px; }
 .controls dt, .controls dd { font-size: 10px; }
 body.chasing #vignette { box-shadow: inset 0 0 100px #ff674027; }
-body.fast #vignette { background: repeating-conic-gradient(from 0deg at 50% 58%, #fff2 0deg, transparent .3deg 18deg); mask-image: radial-gradient(ellipse, transparent 40%, #0008); }
+body.fast #vignette {
+  background: repeating-conic-gradient(from 0deg at 50% 58%, #fff2 0deg, transparent .3deg 18deg);
+  mask-image: radial-gradient(ellipse, transparent 40%, #0008);
+}
 body.hit #vignette { box-shadow: inset 0 0 140px #ff382eb0; }
 @media (max-height: 650px) {
   .objective { width: 285px; padding: 12px 15px; }
   .objective h2 { font-size: 18px; }
   .response { top: 30%; }
-  .dialogue { top: 8%; padding: 9px; }
+  .dialogue { top: auto; bottom: 8%; padding: 9px; }
   .dialogue p { font-size: 13px; }
   .minimap-shell { width: 145px; height: 145px; }
 }
 @media (max-width: 900px) {
-  .dialogue { left: 32%; width: 48%; }
+  .dialogue { left: 50%; width: 42%; }
+  .objective { width: 240px; }
+  .response { top: 33%; width: 200px; }
+  .radio { top: 29%; font-size: 9px; }
+  .radio small { display: none; }
+  .weapons { top: 35%; width: 175px; }
+  .hint { max-width: 67%; font-size: 9px; }
+  .dialogue canvas { width: 44px; height: 44px; }
+  .dialogue p { font-size: 11px; }
+  .dialogue b { font-size: 10px; letter-spacing: 1px; }
 }

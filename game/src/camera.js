@@ -28,12 +28,17 @@ export function createCamera(canvas, isChasing = () => false) {
       const goal=new THREE.Vector3(target.x,target.y+(car?1.2:1.25),target.z);
       if(snap)focus.copy(goal);else focus.lerp(goal,1-Math.exp(-dt*9));
       const distance=car?8.5+speed*.105:5.3;
-      desired.set(focus.x+Math.sin(yaw)*distance,focus.y+distance*Math.sin(pitch)+(car?1.9:.6),focus.z+Math.cos(yaw)*distance);
+      desired.set(focus.x+Math.sin(yaw)*distance,focus.y+distance*Math.sin(pitch)+(car?1.9:.6),
+        focus.z+Math.cos(yaw)*distance);
       ray.origin.copy(focus);ray.direction.copy(desired).sub(focus).normalize();
       let allowed=desired.distanceTo(focus);
       for(const collider of city.colliders) {
-        box.min.set(collider.minX-.3,0,collider.minZ-.3);box.max.set(collider.maxX+.3,collider.height+.5,collider.maxZ+.3);
-        if(ray.intersectBox(box,hit)){const distance=hit.distanceTo(focus)-.35;if(distance>0&&distance<allowed)allowed=distance;}
+        box.min.set(collider.minX-.3,0,collider.minZ-.3);
+        box.max.set(collider.maxX+.3,collider.height+.5,collider.maxZ+.3);
+        if(ray.intersectBox(box,hit)){
+          const distance=hit.distanceTo(focus)-.35;
+          if(distance>0&&distance<allowed)allowed=distance;
+        }
       }
       desired.copy(focus).addScaledVector(ray.direction,Math.max(1,allowed));
       if(snap)camera.position.copy(desired);else camera.position.lerp(desired,1-Math.exp(-dt*7));
@@ -48,6 +53,9 @@ export function createCamera(canvas, isChasing = () => false) {
       camera.fov=THREE.MathUtils.damp(camera.fov,58+speed*.17,3,dt);camera.updateProjectionMatrix();
     },
     setPose(position,target){camera.position.set(...position);camera.lookAt(...target);},
-    reset(player){yaw=player.car?player.car.heading+Math.PI:-Math.PI/2;pitch=.25;focus.copy(player.car?player.car.position:player.position);}
+    reset(player){
+      yaw=player.car?player.car.heading+Math.PI:-Math.PI/2;pitch=.25;
+      focus.copy(player.car?player.car.position:player.position);
+    }
   };
 }

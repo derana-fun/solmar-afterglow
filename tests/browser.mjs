@@ -69,7 +69,12 @@ try{
       if(scene==='drive'){
         await send('Emulation.setDeviceMetricsOverride',{width:768,height:480,deviceScaleFactor:1,mobile:false});
         await delay(1200);
-        const cover=await send('Page.captureScreenshot',{format:'jpeg',quality:88,captureBeyondViewport:false});
+        const small=await send('Page.captureScreenshot',{format:'jpeg',quality:88,captureBeyondViewport:false});
+        await writeFile(resolve(root,'.captures/responsive-768.jpg'),Buffer.from(small.data,'base64'));
+        await send('Emulation.setDeviceMetricsOverride',{width:1280,height:800,deviceScaleFactor:1,mobile:false});
+        await delay(1000);
+        const cover=await send('Page.captureScreenshot',{format:'jpeg',quality:88,captureBeyondViewport:false,
+          clip:{x:0,y:0,width:1280,height:800,scale:.6}});
         await writeFile(resolve(root,'.captures/cover-768.jpg'),Buffer.from(cover.data,'base64'));
         await send('Emulation.setDeviceMetricsOverride',{width:1280,height:800,deviceScaleFactor:1,mobile:false});
       }

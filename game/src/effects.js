@@ -26,7 +26,7 @@ export function createEffects(scene) {
   const points = new THREE.Points(geometry, material);
   points.frustumCulled = false;
   scene.add(points);
-  let cursor = 0, clock = 0, smokeAge = 0, impactAge = 0;
+  let cursor = 0, smokeAge = 0, impactAge = 0;
 
   function emit(x, y, z, spark) {
     const index = cursor++ % count, offset = index * 3;
@@ -46,7 +46,7 @@ export function createEffects(scene) {
   }
 
   function update(dt, car) {
-    clock += dt;smokeAge += dt;impactAge = Math.max(0, impactAge - dt);
+    smokeAge += dt;impactAge = Math.max(0, impactAge - dt);
     if (car?.drifting && smokeAge > .045) {
       smokeAge = 0;
       for (const side of [-1, 1]) {

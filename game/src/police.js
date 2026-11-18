@@ -81,7 +81,9 @@ function behindOnStreet(target, heading, distance, side = 0) {
 
 export function createPolice(game, wanted) {
   const units = [0, 1, 2].map(index => createCruiser(game.scene, index));
+  units.forEach((unit, index) => { unit.model.visible = index === 0; });
   const roadblock = new THREE.Group();
+  roadblock.visible = false;
   game.scene.add(roadblock);
   box(roadblock, 0, .8, 0, 8, .7, .7, 0x393847);
   box(roadblock, 0, 1.24, 0, 6.8, .15, .78, 0xf2c96e);
@@ -179,7 +181,8 @@ export function createPolice(game, wanted) {
         if (index === 0 && stars === 0) {
           const center = patrolOrigin;
           const phase = elapsed * .13;
-          const point = { x: nearestRoad(center.x + Math.cos(phase) * 34), z: nearestRoad(center.z + Math.sin(phase) * 34) };
+          const point = { x: nearestRoad(center.x + Math.cos(phase) * 34),
+            z: nearestRoad(center.z + Math.sin(phase) * 34) };
           if (Math.hypot(point.x - unit.model.position.x, point.z - unit.model.position.z) > 3) {
             drive(unit, point, dt, 5);
           }

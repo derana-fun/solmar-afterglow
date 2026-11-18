@@ -33,7 +33,8 @@ export function interactVehicle(player,cars,city) {
       const x=car.position.x+Math.cos(car.heading)*2.2*side;
       const z=car.position.z-Math.sin(car.heading)*2.2*side;
       if(!isBlocked(x,z,.4,city.colliders)) {
-        player.position.set(x,.03,z);player.heading=car.heading;player.model.visible=true;car.occupied=false;car.speed=0;car.velocity.set(0,0);player.car=null;
+        player.position.set(x,surfaceHeight(x,z)+.03,z);player.heading=car.heading;player.model.visible=true;
+        car.occupied=false;car.speed=0;car.velocity.set(0,0);player.car=null;
         return `Left ${car.spec.name.split(' / ')[0]}.`;
       }
     }

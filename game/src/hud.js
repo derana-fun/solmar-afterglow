@@ -78,11 +78,15 @@ export function createHUD() {
         const objective = game.activities?.active ? game.activities.objective : missions.objective();
         const target = game.activities?.active ? game.activities.target : missions.target();
         const distance = target ? Math.round(Math.hypot(target[0] - position.x, target[1] - position.z)) : null;
-        const text = typeof objective === 'string' ? objective : objective.text;
+        let text = typeof objective === 'string' ? objective : objective.text;
+        const remaining = game.activities?.remaining;
+        if (game.activities?.active && remaining !== null) text += ` · ${Math.ceil(remaining)}s`;
         element('objective-text').textContent = distance === null ? text : `${text} · ${distance} m`;
         const job = missions.job;
-        document.querySelector('.objective h2').textContent = game.activities?.active ? 'City side jobs' : job?.title || 'Solmar is yours';
-        document.querySelector('.objective .eyebrow').textContent = game.activities?.active ? 'SIDE ACTIVITY / IN PROGRESS'
+        document.querySelector('.objective h2').textContent = game.activities?.active
+          ? 'City side jobs' : job?.title || 'Solmar is yours';
+        document.querySelector('.objective .eyebrow').textContent = game.activities?.active
+          ? 'SIDE ACTIVITY / IN PROGRESS'
           : missions.active ? 'STORY / IN PROGRESS' : 'STORY / E TO ACCEPT';
         if (combat?.status) {
           const status = combat.status();

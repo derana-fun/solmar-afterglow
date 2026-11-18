@@ -19,7 +19,8 @@ export function createLighting(scene, renderer) {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(2300,32,16),new THREE.ShaderMaterial({
     uniforms: { dusk: { value: 0 } },
     side:THREE.BackSide,depthWrite:false,
-    vertexShader:'varying vec3 direction;void main(){direction=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+    vertexShader:`varying vec3 direction;void main(){direction=position;
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
     fragmentShader:`precision highp float;varying vec3 direction;uniform float dusk;
       void main(){vec3 d=normalize(direction);float h=max(d.y,0.0);
       vec3 c=mix(vec3(.96,.63,.43),vec3(.40,.31,.55),smoothstep(0.0,.6,h));
@@ -29,11 +30,13 @@ export function createLighting(scene, renderer) {
       vec3 night=mix(vec3(.17,.12,.24),vec3(.025,.045,.11),smoothstep(0.0,.55,h));
       gl_FragColor=vec4(mix(c,night,dusk),1.0);}`
   }));scene.add(sky);
-  const disc = new THREE.Mesh(new THREE.SphereGeometry(36,32,20),new THREE.MeshBasicMaterial({color:0xffe1ad,fog:false,toneMapped:false}));
+  const disc = new THREE.Mesh(new THREE.SphereGeometry(36,32,20),
+    new THREE.MeshBasicMaterial({color:0xffe1ad,fog:false,toneMapped:false}));
   scene.add(disc);
   const halo=glow(scene,0xffaa65,0,0,0,310,.3);halo.material.fog=false;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
-  renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   return {
     sun,sky,
     night(amount) {

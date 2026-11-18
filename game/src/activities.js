@@ -45,9 +45,10 @@ export function createActivities(game) {
     target = next === 'race' ? RACE[0] : next === 'delivery' ? DELIVERY[0] : [-51, -301];
     lastCar = game.player.car;
     stolen = 0;
+    const first = game.traffic.cars.find(car => car.type === THEFT_LIST[0] && car.owner !== 'player');
     objective = next === 'race' ? 'Street race · reach checkpoint 1/8' :
       next === 'delivery' ? 'Timed delivery · reach checkpoint 1/5' :
-        `Vehicle list · steal ${game.traffic.cars.find(car => car.type === THEFT_LIST[0] && car.owner !== 'player')?.spec.name || 'a cargo car'}`;
+        `Vehicle list · steal ${first?.spec.name || 'a cargo car'}`;
     game.hud.toast(`Side activity started · ${objective}`);
     if (next === 'race' || next === 'delivery') game.markers.set(target, 'CHECKPOINT');
     else game.markers.set(target, 'THEFT LIST');
@@ -101,7 +102,8 @@ export function createActivities(game) {
         kind === 'race' ? 'STREET RACE WON' : 'DELIVERY COMPLETE');
       return;
     }
-    objective = `${kind === 'race' ? 'Street race' : 'Timed delivery'} · reach checkpoint ${checkpoint + 1}/${route.length}`;
+    const label = kind === 'race' ? 'Street race' : 'Timed delivery';
+    objective = `${label} · reach checkpoint ${checkpoint + 1}/${route.length}`;
     target = route[checkpoint];
     game.markers.set(target, 'CHECKPOINT');
   }
@@ -118,6 +120,7 @@ export function createActivities(game) {
     get active() { return !!kind; },
     get target() { return target; },
     get objective() { return objective; },
-    get elapsed() { return elapsed; }
+    get elapsed() { return elapsed; },
+    get remaining() { return LIMITS[kind] ? Math.max(0, LIMITS[kind] - elapsed) : null; }
   };
 }

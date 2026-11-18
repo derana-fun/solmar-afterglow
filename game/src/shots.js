@@ -32,7 +32,7 @@ function stageChase(game) {
   wanted.crime(14);
   police.update(1 / 60);
   police.units.slice(0, 2).forEach((unit, index) => {
-    unit.model.position.set(-55 + index * 10, 0, -290 + index * 2);
+    unit.model.position.set(-46 + index * 9, 0, -290 + index * 2);
     unit.model.rotation.y = Math.PI / 2;
     unit.flares[index].material.opacity = 1;
     unit.flares[1 - index].material.opacity = .5;
@@ -40,11 +40,11 @@ function stageChase(game) {
   police.roadblock.position.set(-29, 0, -295);
   police.roadblock.rotation.y = Math.PI / 2;
   const { model, beam, spot } = police.helicopter;
-  model.position.set(-51, 10.8, -294);
+  model.position.set(-40, 9.3, -294);
   model.rotation.y = .8;
   beam.scale.set(.62, .45, .62);
-  beam.position.set(-51, 5.4, -294);
-  spot.position.set(-51, .04, -294);
+  beam.position.set(-40, 4.7, -294);
+  spot.position.set(-40, .04, -294);
   spot.scale.setScalar(.65);
   const trafficSetup = [[-26, -290.8, 1.57], [-4, -297, -1.57], [18, -290.7, 1.57], [37, -296, -1.57]];
   trafficSetup.forEach(([x, z, heading], index) => park(traffic.cars[index], x, z, heading, 9));
@@ -54,7 +54,7 @@ function stageChase(game) {
   placeWalker(pedestrians.people[0], -52, -301.6, -Math.PI / 2);
   dialogue.show('Mara Venn', 'Keep moving. The ledger can’t end up in a patrol car.', 60);
   lighting.night(.20);
-  cameraRig.setPose([-63, 6.2, -300.5], [-31, 2.7, -293]);
+  cameraRig.setPose([-64, 6.4, -300], [-31, 3.3, -293]);
   car.drifting = true;
   for (let step = 0; step < 9; step++) game.effects.update(1 / 60, car);
 }

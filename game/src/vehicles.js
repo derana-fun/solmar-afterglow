@@ -1,7 +1,7 @@
 // Build, drive and collide vehicle models in the city.
 import * as THREE from 'three';
 import { CARS } from './config.js';
-import { box, material, glow } from './world/geometry.js';
+import { box, material, glow, mergeBodyParts } from './world/geometry.js';
 import { moveWithCollisions } from './collision.js';
 import { surfaceHeight } from './world/layout.js';
 
@@ -40,7 +40,9 @@ export function createVehicle(scene,type=0,color) {
   box(model,0,.37,0,1.68,.17,4.06,0x222b38);
   const glass={roughness:.17,metalness:.5};
   if(sports) {
-    for(const [geometry,mat] of [[sprintBody,material(paint,{roughness:.32,metalness:.38})],[sprintCabin,material(0x283f56,glass)]]) {
+    const panels = [[sprintBody,material(paint,{roughness:.32,metalness:.38})],
+      [sprintCabin,material(0x283f56,glass)]];
+    for(const [geometry,mat] of panels) {
       const part=new THREE.Mesh(geometry,mat);
       part.castShadow=part.receiveShadow=true;
       model.add(part);
@@ -56,7 +58,8 @@ export function createVehicle(scene,type=0,color) {
     box(model,0,van?1.56:1.21,van?-1.82:-1.23,1.46,.43,.05,0x344b60,glass);
   }
   for(const side of [-1,1]) {
-    if(!sports)box(model,side*(van ? .913 : .807),van ? 1.48 : 1.22,van ? .65 : -.1,.035,van ? .65 : .43,van ? 1.08 : 1.65,0x344b60,glass);
+    if(!sports)box(model,side*(van ? .913 : .807),van ? 1.48 : 1.22,van ? .65 : -.1,
+      .035,van ? .65 : .43,van ? 1.08 : 1.65,0x344b60,glass);
     box(model,side*.99,1.05,.5,.2,.13,.35,paint);
     box(model,side*.95,.96,-.4,.04,.045,.29,0xe4d5ba);
     box(model,side*.64,.72,2.19,.42,.18,.04,0xffe6b5,{emissive:0xffd294,emissiveIntensity:1});
@@ -67,6 +70,7 @@ export function createVehicle(scene,type=0,color) {
   box(model,0,.48,-2.22,.55,.12,.04,0xf1d8a9);
   if(sports) {box(model,0,1.04,-1.79,2.02,.1,.35,0x342f3c);box(model,0,.97,-1.79,.17,.3,.15,0x342f3c);}
   if(type===2) {box(model,0,1.66,-.3,.69,.21,.35,0xffd56d,{emissive:0xffcc66,emissiveIntensity:.4});}
+  mergeBodyParts(model);
   const beamGeometry = new THREE.PlaneGeometry(2.6, 13);
   beamGeometry.rotateX(-Math.PI / 2);
   const beamMaterial = new THREE.MeshBasicMaterial({ color: 0xffe6b1,
@@ -83,7 +87,8 @@ export function createVehicle(scene,type=0,color) {
     const hub=new THREE.Mesh(hubGeometry,material(0xb7b3a5,{metalness:.7}));tyre.add(hub);
     wheels.push(tyre);if(axle>0) steeringPivots.push(pivot);
   }
-  const car={model,type,spec,position:model.position,heading:0,speed:0,velocity:new THREE.Vector2(),steer:0,drifting:false,occupied:false,wheels,steeringPivots,crash:0,owner:'parked'};
+  const car={model,type,spec,position:model.position,heading:0,speed:0,velocity:new THREE.Vector2(),
+    steer:0,drifting:false,occupied:false,wheels,steeringPivots,crash:0,owner:'parked'};
   return car;
 }
 export function poseVehicle(car) {

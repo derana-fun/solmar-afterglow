@@ -89,12 +89,17 @@ export function buildBuildings(scene, random) {
   createBatch(scene, boxGeometry, material(0xffffff), roofs);
   createBatch(scene, boxGeometry, new THREE.MeshBasicMaterial({color:0xffffff}), windows, false);
   // Street-facing brands belong to the island, not an external asset library.
-  sign(scene,'SUNROOM',-65,5.1,-281.7,12,2.2,Math.PI,{background:'#345b5d',color:'#ffe2aa',subtitle:'SOUND FOR THE LONG WAY HOME'});
-  sign(scene,'PALOMA',-15,8.2,-279.8,13,3.4,Math.PI,{background:'#cc716c',color:'#ffedc8',subtitle:'HOTEL · ROOFTOP · SOLMAR'});
-  sign(scene,'SOLAR CLUB',35,6.8,-279,15,3,Math.PI,{background:'#30364a',color:'#7bf0cb',subtitle:'UNTIL THE MORNING FINDS US'});
-  sign(scene,'AFTERHOURS',-2,7,-29.7,9,1.8,Math.PI,{background:'#383047',color:'#ff9ba1',subtitle:'THE CITY NEVER TELLS'});
+  sign(scene,'SUNROOM',-65,5.1,-281.7,12,2.2,Math.PI,
+    {background:'#345b5d',color:'#ffe2aa',subtitle:'SOUND FOR THE LONG WAY HOME'});
+  sign(scene,'PALOMA',-15,8.2,-279.8,13,3.4,Math.PI,
+    {background:'#cc716c',color:'#ffedc8',subtitle:'HOTEL · ROOFTOP · SOLMAR'});
+  sign(scene,'SOLAR CLUB',35,6.8,-279,15,3,Math.PI,
+    {background:'#30364a',color:'#7bf0cb',subtitle:'UNTIL THE MORNING FINDS US'});
+  sign(scene,'AFTERHOURS',-2,7,-29.7,9,1.8,Math.PI,
+    {background:'#383047',color:'#ff9ba1',subtitle:'THE CITY NEVER TELLS'});
   for(const x of [-6,2])box(scene,x,3.5,-29.5,.2,7,.22,0x414353);
-  sign(scene,'ORO FREIGHT',185,8,121,13,2.6,Math.PI,{background:'#454649',color:'#ffd481',subtitle:'YOUR CARGO. OUR SILENCE.'});
+  sign(scene,'ORO FREIGHT',185,8,121,13,2.6,Math.PI,
+    {background:'#454649',color:'#ffd481',subtitle:'YOUR CARGO. OUR SILENCE.'});
   glow(scene,0xff717f,-4,8,-32,11,.32);
   glow(scene,0x50eac0,35,7,-281,14,.25);
   return { colliders, parcels };

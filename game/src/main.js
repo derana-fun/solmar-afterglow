@@ -84,19 +84,28 @@ function setScreen(next) {
 }
 function saveGame() {
   const ok=writeSave(player,seed,missions.snapshot(),player.unlocks);
-  document.getElementById('save-status').textContent=ok?'Evening saved on this browser.':'Browser storage unavailable. This evening cannot be saved.';
+  document.getElementById('save-status').textContent=ok?'Evening saved on this browser.'
+    :'Browser storage unavailable. This evening cannot be saved.';
   if(ok)continueButton.disabled=false;
   return ok;
 }
 function begin(restore=false) {
   if(player.car){player.car.occupied=false;player.car.owner='parked';player.car=null;}
   activities.cancel();combat.reset();enemies.clear();wanted.clear();dialogue.hide();safehouse.reset();
-  player.model.visible=true;player.health=100;player.armor=50;player.cash=2450;player.position.set(-45,.03,-301);player.heading=0;
-  if(restore){const data=readSave();if(data?.seed===seed){safehouse.restore(data.unlocks||[]);applySave(data,player,traffic.cars,city);missions.restore(data.mission);}}
+  player.model.visible=true;player.health=100;player.armor=50;player.cash=2450;
+  player.position.set(-45,.03,-301);player.heading=0;
+  if(restore){
+    const data=readSave();
+    if(data?.seed===seed){
+      safehouse.restore(data.unlocks||[]);applySave(data,player,traffic.cars,city);missions.restore(data.mission);
+    }
+  }
   else{wanted.clear();missions.restore({index:0,respect:0});player.unlocks=[];safehouse.restore([]);safehouse.reset();}
   if(!player.car&&isBlocked(player.position.x,player.position.z,.35,city.colliders))player.position.set(-45,.03,-301);
   if(player.car)poseVehicle(player.car);
-  audio.start();audio.setWanted(wanted.stars);cameraRig.reset(player);cameraRig.update(player,1/60,city,true);setScreen('play');hud.toast('Solmar is yours. E meets Mara at the beach house.');
+  audio.start();audio.setWanted(wanted.stars);cameraRig.reset(player);
+  cameraRig.update(player,1/60,city,true);setScreen('play');
+  hud.toast('Solmar is yours. E meets Mara at the beach house.');
 }
 document.getElementById('new-game').addEventListener('click',()=>begin());
 continueButton.addEventListener('click',()=>begin(true));
@@ -110,7 +119,9 @@ addEventListener('resize',()=>{
   if(shot&&window.__shotReady)render();
 });
 addEventListener('blur',()=>{if(!shot&&screen==='play'){saveGame();setScreen('paused');}});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&!shot&&screen==='play'){saveGame();setScreen('paused');}});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&!shot&&screen==='play'){saveGame();setScreen('paused');}
+});
 addEventListener('pagehide',()=>{if(!shot&&screen!=='title')saveGame();});
 
 function handleActions() {
@@ -157,8 +168,8 @@ function render() {
   const started = performance.now();
   const camera=cameraRig.camera;
   // Keep distant actors in simulation. Their individual mesh parts cost more than their pixels.
-  for(const car of traffic.cars)car.model.visible=car.position.distanceToSquared(camera.position)<260**2;
-  for(const person of pedestrians.people)person.model.visible=person.position.distanceToSquared(camera.position)<130**2;
+  for(const car of traffic.cars)car.model.visible=car.occupied||car.position.distanceToSquared(camera.position)<160**2;
+  for(const person of pedestrians.people)person.model.visible=person.position.distanceToSquared(camera.position)<85**2;
   renderer.render(scene,camera);
   const duration = performance.now() - started;
   renderTotal += duration;
@@ -207,11 +218,18 @@ if(shot){
 }
 else{hud.show('title');cameraRig.setPose([-151,78,-391],[8,4,-195]);}
 // Read-only diagnostics for the browser smoke check.
-window.__solmar={getState:()=>({screen,seed,time:city.time,position:[player.position.x,player.position.z],heading:player.car?.heading??player.heading,vehicle:player.car?.spec.name??null,speed:player.car?.speed??player.speed,drifting:player.car?.drifting??false,cars:traffic.cars.length,pedestrians:pedestrians.people.length,buildings:city.colliders.length,drawCalls:renderer.info.render.calls,fps,frameTimeMs:frameMilliseconds,slowestFrameMs:slowestFrame,frameSamples:publishedSamples,
+window.__solmar={getState:()=>({screen,seed,time:city.time,position:[player.position.x,player.position.z],
+  heading:player.car?.heading??player.heading,vehicle:player.car?.spec.name??null,
+  speed:player.car?.speed??player.speed,drifting:player.car?.drifting??false,cars:traffic.cars.length,
+  pedestrians:pedestrians.people.length,buildings:city.colliders.length,drawCalls:renderer.info.render.calls,
+  fps,frameTimeMs:frameMilliseconds,slowestFrameMs:slowestFrame,frameSamples:publishedSamples,
   health:player.health,armor:player.armor,cash:player.cash,wanted:wanted.stars,heat:wanted.heat,
-  activity:{active:activities.active,objective:activities.objective,target:activities.target,elapsed:activities.elapsed},
+  activity:{active:activities.active,objective:activities.objective,
+    target:activities.target,elapsed:activities.elapsed},
   unlocks:[...player.unlocks],availableVehicleTypes:[...new Set(traffic.cars.map(car=>car.type))],
   police:police.units.filter(unit=>unit.model.visible).map(unit=>[unit.model.position.x,unit.model.position.z]),
   mission:{...missions.snapshot(),active:missions.active,phase:missions.phase,target:missions.target()},
-  weapons:combat.status(),enemies:enemies.people.map(person=>({position:[person.position.x,person.position.z],health:person.health,alive:person.alive})),result:respawn.result}),ready:true};
+  weapons:combat.status(),enemies:enemies.people.map(person=>({
+    position:[person.position.x,person.position.z],health:person.health,alive:person.alive
+  })),result:respawn.result}),ready:true};
 requestAnimationFrame(frame);

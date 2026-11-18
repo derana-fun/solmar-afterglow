@@ -7,10 +7,18 @@ const SAVE_VERSION = 3;
 export function readSave() {
   try {
     const data=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');
-    if(!data||![1,2,SAVE_VERSION].includes(data.version)||!Number.isInteger(data.seed)||!Number.isFinite(data.cash)||data.cash<0||data.cash>1e9)return null;
-    if(data.version>=2&&(!Number.isFinite(data.health)||data.health<0||data.health>100||!Number.isFinite(data.armor)||data.armor<0||data.armor>100||!Number.isInteger(data.mission?.index)||data.mission.index<0||data.mission.index>7||!Number.isFinite(data.mission?.respect)||data.mission.respect<0))return null;
-    if(data.version===SAVE_VERSION&&(!Array.isArray(data.unlocks)||data.unlocks.some(item=>!['VESPER ELITE','CARBINE'].includes(item))))return null;
-    if(!Array.isArray(data.position)||data.position.length!==2||!data.position.every(n=>Number.isFinite(n)&&Math.abs(n)<=SHORE))return null;
+    if(!data||![1,2,SAVE_VERSION].includes(data.version)||!Number.isInteger(data.seed)
+      ||!Number.isFinite(data.cash)||data.cash<0||data.cash>1e9)return null;
+    if(data.version>=2&&(
+      !Number.isFinite(data.health)||data.health<0||data.health>100
+      ||!Number.isFinite(data.armor)||data.armor<0||data.armor>100
+      ||!Number.isInteger(data.mission?.index)||data.mission.index<0||data.mission.index>7
+      ||!Number.isFinite(data.mission?.respect)||data.mission.respect<0
+    ))return null;
+    if(data.version===SAVE_VERSION&&(!Array.isArray(data.unlocks)
+      ||data.unlocks.some(item=>!['VESPER ELITE','CARBINE'].includes(item))))return null;
+    if(!Array.isArray(data.position)||data.position.length!==2
+      ||!data.position.every(n=>Number.isFinite(n)&&Math.abs(n)<=SHORE))return null;
     if(!Number.isFinite(data.heading))return null;
     if(data.car!==null&&(!Number.isInteger(data.car)||data.car<0||data.car>4))return null;
     return data;
